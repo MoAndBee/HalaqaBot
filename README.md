@@ -302,6 +302,15 @@ with new IDs and keeps the bot connected.
    | Non-production branch deploy command | `bun packages/bot/scripts/build-preview.ts` | `cd packages/testing && npx wrangler preview` |
    | Build variables | `CONVEX_DEPLOY_KEY` (the preview deploy key) | |
 
+   Keep Cloudflare's per-branch Preview builds **off** on both Workers
+   (Settings → Build → Preview builds; `previews_enabled` in the Workers Builds
+   API). The "Non-production branch" trigger above already builds each branch.
+   With them on, Cloudflare adds a second build per push with its default
+   commands (`bun run build` / `npx wrangler preview`, no Convex key), which
+   fails under the same check name. Do enable preview URLs on the bot Worker
+   (Settings → Domains & Routes → Preview URLs) so each Preview gets a
+   `*-halaqabot.<account>.workers.dev` address for the smoke test.
+
    The bot's production deploy command is a no-op on purpose. Connecting the
    repository builds the production branch on every merge, and production
    releases now use the [GitHub Actions production workflow](docs/production-releases.md)

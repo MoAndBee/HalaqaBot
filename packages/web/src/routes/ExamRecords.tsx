@@ -22,13 +22,16 @@ import { Loader } from '~/components/Loader'
 import { useSelectedChannel } from '~/contexts/TelegramAuthContext'
 import { BulkScoreModal } from '~/components/BulkScoreModal'
 import { compareArabicNames } from '~/lib/arabic-sort'
-import { dayKey } from '@/lib/absence'
+import { participationDay } from '@/lib/days'
+import { errorText } from '@/lib/utils'
 
 interface ExamRecord {
   entryId: string
   userId: number
   name: string
   completedAt: number
+  /** An exam belongs to its post's day (Egypt time) */
+  postCreatedAt: number | null
   score: number | null
   postId: number
   sessionNumber: number
@@ -44,7 +47,7 @@ interface MarkedExam {
 
 /** A calendar day with at least one اختبار. */
 interface ExamDay {
-  /** "YYYY-MM-DD", local */
+  /** "YYYY-MM-DD", the post's day in Egypt time */
   key: string
   timestamp: number
   records: ExamRecord[]
@@ -134,7 +137,7 @@ async function copyResults(students: ExamRecord[], withDay: boolean) {
     ...students.map((s, idx) => [
       (idx + 1).toString(),
       s.name,
-      ...(withDay ? [formatDayShort(dayKey(s.completedAt))] : []),
+      ...(withDay ? [formatDayShort(participationDay(s))] : []),
       s.score != null ? s.score.toString() : '',
     ]),
   ]
@@ -151,8 +154,6 @@ async function copyResults(students: ExamRecord[], withDay: boolean) {
   }
 }
 
-const errorText = (error: unknown, fallback: string) =>
-  error instanceof Error ? error.message.replace(/^[\s\S]*ConvexError: /, '').split('\n')[0] : fallback
 
 export default function ExamRecords() {
   const { chatId } = useSelectedChannel()
@@ -180,10 +181,10 @@ export default function ExamRecords() {
     )
   }
 
-  // Group exam participations by calendar day
+  // Group exam participations by the day of their post
   const days = new Map<string, ExamDay>()
   records.forEach((r: ExamRecord) => {
-    const key = dayKey(r.completedAt)
+    const key = participationDay(r)
     let day = days.get(key)
     if (!day) {
       day = { key, timestamp: parseDayKey(key).getTime(), records: [] }
@@ -345,7 +346,7 @@ export default function ExamRecords() {
                         <span className="block truncate">{s.name}</span>
                         {multiDay && (
                           <span className="block text-xs text-muted-foreground">
-                            {formatDayShort(dayKey(s.completedAt))}
+                            {formatDayShort(participationDay(s))}
                           </span>
                         )}
                       </div>

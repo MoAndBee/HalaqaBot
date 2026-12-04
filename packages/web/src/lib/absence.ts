@@ -14,26 +14,30 @@
 //   and in the month of its last day.
 // - Nothing before her first participation in the course counts, nor anything
 //   from the day she was removed from the roster.
+// - غياب بعذر: an ordinary day an admin excused, and she didn't attend, is
+//   left out: neither present nor absent. Exams can't be excused.
 // - نسبة التعويض: the share of her attendance that came through a تعويض:
 //   days attended only through a تعويض ÷ units attended (exams included; an
 //   exam can't be made up, so a sat exam counts as on time). A day she also
 //   did تسميع or اختبار on isn't a تعويض day.
 //
-// Days are calendar days in the viewer's local time, like the rest of the web
-// app (the server runs in UTC).
+// A participation belongs to the day its post was made, in Egypt time, for
+// every viewer (lib/days.ts). A تعويض date is the calendar day the picker
+// stored as UTC midnight.
 
-/** A calendar day, "YYYY-MM-DD" in local time. Sorts chronologically as a string. */
-export type DayKey = string
+import {
+  compensationDayKey,
+  cairoDayKey,
+  participationDay,
+  type DayKey,
+} from './days'
 
-export function dayKey(timestamp: number): DayKey {
-  const d = new Date(timestamp)
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}-${mm}-${dd}`
-}
+export type { DayKey }
 
 export interface AbsenceParticipation {
   completedAt: number
+  /** When its post was made: the participation belongs to that day */
+  postCreatedAt?: number | null
   sessionType: string
   compensatingForDates?: number[] | null
 }
@@ -50,11 +54,13 @@ export interface AbsenceInput {
   today: DayKey
   /** Her participations in this course */
   participations: AbsenceParticipation[]
-  /** Times of every اختبار anyone in the course took this month (others are ignored) */
-  courseExamTimes: number[]
+  /** Days with an اختبار by anyone in the course (other months are ignored) */
+  courseExamDays: DayKey[]
   markedExams: MarkedExam[]
   /** When she was removed from the roster, if she still is */
   removedAt: number | null
+  /** Days an admin excused her absence (غياب بعذر) */
+  excusedDays?: DayKey[]
 }
 
 export interface AbsenceUnit {
@@ -78,10 +84,59 @@ export interface AbsenceResult {
   compensatedDays: number
   /** compensatedDays ÷ present, 0..1: the share of her attendance made up later; null when she attended nothing */
   compensationRate: number | null
+  /** Counted days she missed with an excuse, left out of the units above */
+  excusedDays: DayKey[]
 }
 
 const TASMEE = 'تسميع'
 const EXAM = 'اختبار'
+
+/** What she did, by day. */
+export interface Activity {
+  /** تسميع or اختبار that day */
+  attended: Set<DayKey>
+  /** اختبار that day */
+  examined: Set<DayKey>
+  /** Covered by a تعويض */
+  compensated: Set<DayKey>
+}
+
+export function activityOf(participations: AbsenceParticipation[]): Activity {
+  const activity: Activity = { attended: new Set(), examined: new Set(), compensated: new Set() }
+  for (const p of participations) {
+    if (p.compensatingForDates && p.compensatingForDates.length > 0) {
+      // Same convention as the attendance record: a make-up counts toward the
+      // days it covers, not the day it was done
+      p.compensatingForDates.forEach((t) => activity.compensated.add(compensationDayKey(t)))
+      continue
+    }
+    const day = participationDay(p)
+    if (p.sessionType === TASMEE || p.sessionType === EXAM) activity.attended.add(day)
+    if (p.sessionType === EXAM) activity.examined.add(day)
+  }
+  return activity
+}
+
+export interface Exam {
+  name?: string
+  /** Sorted ascending */
+  days: DayKey[]
+}
+
+/** Marked exams, plus a one-day exam for every other day with an اختبار. */
+export function courseExams(markedExams: MarkedExam[], courseExamDays: DayKey[]) {
+  const exams: Exam[] = markedExams.map((e) => ({ name: e.name, days: [...e.days].sort() }))
+  const examOf = new Map<DayKey, Exam>()
+  for (const exam of exams) exam.days.forEach((d) => examOf.set(d, exam))
+  for (const day of new Set(courseExamDays)) {
+    if (!examOf.has(day)) {
+      const exam = { days: [day] }
+      exams.push(exam)
+      examOf.set(day, exam)
+    }
+  }
+  return { exams, examOf }
+}
 
 export function computeMonthlyAbsence(input: AbsenceInput): AbsenceResult {
   const { year, month, today, participations } = input
@@ -94,44 +149,21 @@ export function computeMonthlyAbsence(input: AbsenceInput): AbsenceResult {
     rate: null,
     compensatedDays: 0,
     compensationRate: null,
+    excusedDays: [],
   }
   if (participations.length === 0) return empty
 
-  const start = participations.map((p) => dayKey(p.completedAt)).sort()[0]
-  const removedDay = input.removedAt !== null ? dayKey(input.removedAt) : null
+  const start = participations.map(participationDay).sort()[0]
+  const removedDay = input.removedAt !== null ? cairoDayKey(input.removedAt) : null
   const counts = (day: DayKey) => day >= start && (removedDay === null || day < removedDay)
 
-  // What she did, by day
-  const attended = new Set<DayKey>() // تسميع or اختبار
-  const examined = new Set<DayKey>() // اختبار
-  const compensated = new Set<DayKey>() // covered by a تعويض
-  for (const p of participations) {
-    if (p.compensatingForDates && p.compensatingForDates.length > 0) {
-      // Same convention as the attendance record: a make-up counts toward the
-      // days it covers, not the day it was done
-      p.compensatingForDates.forEach((t) => compensated.add(dayKey(t)))
-      continue
-    }
-    const day = dayKey(p.completedAt)
-    if (p.sessionType === TASMEE || p.sessionType === EXAM) attended.add(day)
-    if (p.sessionType === EXAM) examined.add(day)
-  }
-
-  // Exams: marked ones, plus a one-day exam for every other day with an اختبار
-  const exams: { name?: string; days: DayKey[] }[] = input.markedExams.map((e) => ({
-    name: e.name,
-    days: [...e.days].sort(),
-  }))
-  const examDays = new Set(exams.flatMap((e) => e.days))
-  for (const day of new Set(input.courseExamTimes.map(dayKey))) {
-    if (!examDays.has(day)) {
-      exams.push({ days: [day] })
-      examDays.add(day)
-    }
-  }
+  const { attended, examined, compensated } = activityOf(participations)
+  const excused = new Set(input.excusedDays ?? [])
+  const { exams, examOf } = courseExams(input.markedExams, input.courseExamDays)
 
   const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}-`
   const units: AbsenceUnit[] = []
+  const excusedDays: DayKey[] = []
 
   for (const exam of exams) {
     const last = exam.days[exam.days.length - 1]
@@ -149,12 +181,17 @@ export function computeMonthlyAbsence(input: AbsenceInput): AbsenceResult {
   const daysInMonth = new Date(year, month + 1, 0).getDate()
   for (let d = 1; d <= daysInMonth; d++) {
     const day = `${monthPrefix}${String(d).padStart(2, '0')}`
-    if (day >= today || examDays.has(day) || !counts(day)) continue
+    if (day >= today || examOf.has(day) || !counts(day)) continue
+    const present = attended.has(day) || compensated.has(day)
+    if (!present && excused.has(day)) {
+      excusedDays.push(day)
+      continue
+    }
     const onlyCompensated = !attended.has(day) && compensated.has(day)
     units.push({
       kind: 'day',
       days: [day],
-      present: attended.has(day) || compensated.has(day),
+      present,
       ...(onlyCompensated && { compensated: true as const }),
     })
   }
@@ -171,5 +208,6 @@ export function computeMonthlyAbsence(input: AbsenceInput): AbsenceResult {
     rate: required === 0 ? null : (required - present) / required,
     compensatedDays,
     compensationRate: present === 0 ? null : compensatedDays / present,
+    excusedDays,
   }
 }

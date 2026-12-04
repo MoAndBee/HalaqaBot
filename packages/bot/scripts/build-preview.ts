@@ -74,15 +74,25 @@ export async function deployConvexAndBuildWebApp(
   const env = { CONVEX_DEPLOY_KEY: deployKey, VITE_BOT_API_URL: "" };
 
   if (deployment.kind === "preview") {
+    // `convex deploy --cmd` runs before Convex generates convex/_generated
+    // (not in git) and pushes, so the web app can't be built there: --cmd
+    // only records the preview deployment's URL, and the web app is built
+    // once the deploy is done. It gets a script path, not a command: on
+    // Workers Builds the CLI's arguments were split again at spaces, so a
+    // command with spaces failed with "too many arguments for 'deploy'".
+    const recordUrl = path.join(OUT_DIR, "record-convex-url.sh");
+    writeFileSync(recordUrl, `#!/bin/sh\nset -e\nprintenv VITE_CONVEX_URL > "${urlFile}"\n`, { mode: 0o755 });
     // Its own deployment, created on first push. CONVEX_AUTH_JWKS comes from
     // the Convex project's default environment variables for previews.
     await run(
       ["bunx", "convex", "deploy", "--preview-create", previewName, "--typecheck", "disable",
-        "--cmd-url-env-var-name", "VITE_CONVEX_URL", "--cmd", webBuild],
+        "--cmd-url-env-var-name", "VITE_CONVEX_URL", "--cmd", recordUrl],
       DB_DIR,
       env,
     );
-    return readFileSync(urlFile, "utf8").trim();
+    const convexUrl = readFileSync(urlFile, "utf8").trim();
+    await run(["bunx", "vite", "build"], WEB_DIR, { VITE_CONVEX_URL: convexUrl, VITE_BOT_API_URL: "" });
+    return convexUrl;
   }
   // Only the explicit local command opts into a personal dev deployment.
   const convexUrl = `https://${deployment.name}.convex.cloud`;

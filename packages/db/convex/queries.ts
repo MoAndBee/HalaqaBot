@@ -15,6 +15,7 @@ import {
   requireStudentAccess,
 } from "./auth";
 import { activeRosterUserIds, normalizeName } from "./enrollment";
+import { postTimes } from "./attendance";
 
 export const getMessageAuthor = query({
   args: {
@@ -742,9 +743,12 @@ export const getUserParticipations = query({
 
     // Sort by completedAt (newest first)
     participations.sort((a, b) => b.completedAt - a.completedAt);
+    // A participation belongs to the day its post was made
+    const postTime = await postTimes(ctx.db, participations);
 
     return participations.map((p) => ({
       completedAt: p.completedAt,
+      postCreatedAt: postTime(p),
       sessionType: p.sessionType,
       chatId: p.chatId,
       postId: p.postId,
@@ -1026,68 +1030,6 @@ export const getParticipationSummary = query({
  * Grouping by day happens on the client so days follow the viewer's timezone,
  * matching the per-student calendar.
  */
-export const getTasmeeAttendance = query({
-  args: {
-    chatId: v.number(),
-  },
-  handler: async (ctx, args) => {
-    await requireChatAccess(ctx, args.chatId);
-    const chatId = args.chatId;
-
-    const [historyEntries, queueEntries] = await Promise.all([
-      ctx.db
-        .query("participationHistory")
-        .filter((q) => q.eq(q.field("chatId"), chatId))
-        .collect(),
-      ctx.db
-        .query("turnQueue")
-        .filter((q) => q.eq(q.field("chatId"), chatId))
-        .collect(),
-    ]);
-
-    // Roster: everyone who has ever appeared in this chat's queue or history.
-    const rosterIds = new Set([
-      ...historyEntries.map((e) => e.userId),
-      ...queueEntries.map((e) => e.userId),
-    ]);
-
-    const users = await Promise.all(
-      [...rosterIds].map((userId) =>
-        ctx.db
-          .query("users")
-          .withIndex("by_user_id", (q) => q.eq("userId", userId))
-          .first()
-      )
-    );
-
-    const roster = [...rosterIds].map((userId, i) => {
-      const user = users[i];
-      return {
-        userId,
-        telegramName: user?.telegramName ?? null,
-        realName: user?.realName ?? null,
-        username: user?.username ?? null,
-      };
-    });
-
-    const participations = historyEntries
-      .filter(
-        (e) =>
-          e.sessionType.includes("تسميع") ||
-          (e.compensatingForDates && e.compensatingForDates.length > 0)
-      )
-      .map((e) => ({
-        userId: e.userId,
-        completedAt: e.completedAt,
-        sessionType: e.sessionType,
-        compensatingForDates: e.compensatingForDates ?? null,
-        postId: e.postId,
-      }));
-
-    return { roster, participations };
-  },
-});
-
 export const getExamRecords = query({
   args: {
     chatId: v.number(),
@@ -1097,13 +1039,12 @@ export const getExamRecords = query({
     // All completed اختبار participations for this chat
     const examEntries = await ctx.db
       .query("participationHistory")
-      .filter((q) =>
-        q.and(
-          q.eq(q.field("chatId"), args.chatId),
-          q.eq(q.field("sessionType"), "اختبار")
-        )
+      .withIndex("by_chat_type_completed", (q) =>
+        q.eq("chatId", args.chatId).eq("sessionType", "اختبار")
       )
       .collect();
+    // An exam belongs to the day its post was made
+    const postTime = await postTimes(ctx.db, examEntries);
 
     const userIds = [...new Set(examEntries.map((e) => e.userId))];
 
@@ -1128,6 +1069,7 @@ export const getExamRecords = query({
           user?.telegramName ||
           (user?.username ? `@${user.username}` : `#${e.userId}`),
         completedAt: e.completedAt,
+        postCreatedAt: postTime(e),
         score: e.score ?? null,
         postId: e.postId,
         // Session context, so the bulk score flow can file a new اختبار

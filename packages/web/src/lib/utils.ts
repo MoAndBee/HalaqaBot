@@ -70,3 +70,7 @@ export function tgConfirm(message: string): Promise<boolean> {
   }
   return fallbackConfirm(message)
 }
+
+/** The message of a ConvexError thrown by a mutation, else the fallback. */
+export const errorText = (error: unknown, fallback: string) =>
+  error instanceof Error ? error.message.replace(/^[\s\S]*ConvexError: /, '').split('\n')[0] : fallback

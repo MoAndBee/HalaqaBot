@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v, ConvexError } from "convex/values";
 import { requireChatAccess, requireStudentAccess } from "./auth";
+import { postTimes } from "./attendance";
 
 // Exams that admins marked as held over several days, and the inputs the
 // student calendar needs to compute نسبة الغياب. The rules live in
@@ -95,10 +96,11 @@ export const deleteExam = mutation({
 });
 
 /**
- * Course-wide inputs for one student's نسبة الغياب in one month: the times of
- * every اختبار in the course within [from, to) (the client passes its local
- * month and groups them into days, since the server runs in UTC), the marked
- * exams, and when she was removed from the roster.
+ * Course-wide inputs for one student's نسبة الغياب in one month: for every
+ * اختبار in the course completed within [from, to), the time of the post it
+ * belongs to (the client passes its month with a day's margin on each side and
+ * groups these into days in Egypt time), the marked exams, and when she was
+ * removed from the roster.
  */
 export const getAbsenceInputs = query({
   args: { userId: v.number(), chatId: v.number(), from: v.number(), to: v.number() },
@@ -127,7 +129,10 @@ export const getAbsenceInputs = query({
         .collect(),
     ]);
 
-    const examTimes = examRows.map((e) => e.completedAt);
+    // The day an exam belongs to is its post's day; the client groups these
+    // into days in Egypt time
+    const postTime = await postTimes(ctx.db, examRows);
+    const examTimes = examRows.map((e) => postTime(e) ?? e.completedAt);
     const removed = rosterRows.filter((r) => r.removedAt !== undefined).map((r) => r.removedAt!);
     // Removed only if every roster row for her is removed
     const removedAt =
