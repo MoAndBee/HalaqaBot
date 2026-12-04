@@ -34,7 +34,7 @@ export default function Home() {
             <CardContent className="flex flex-col items-center justify-center h-full p-6">
               <CalendarDays className="h-16 w-16 mb-4 text-primary" />
               <h2 className="text-2xl font-bold text-foreground mb-2">سجل الحضور</h2>
-              <p className="text-muted-foreground text-center">عرض الحضور والغياب في التسميع حسب اليوم</p>
+              <p className="text-muted-foreground text-center">متابعة الغياب والحضور اليومي</p>
             </CardContent>
           </Card>
         </Link>

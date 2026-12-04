@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useQuery } from 'convex/react'
+import { useMutation, useQuery } from 'convex/react'
+import { toast } from 'sonner'
 import { api } from '@halakabot/db'
 import { useSelectedChannel } from '~/contexts/TelegramAuthContext'
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -8,13 +9,27 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Loader } from '~/components/Loader'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Textarea } from '@/components/ui/textarea'
+import { FollowUpBanner, StudentNotes } from '~/components/StudentNotes'
 import {
   SESSION_TYPES,
   SESSION_TYPE_ABBREVIATIONS,
   SESSION_TYPE_COLORS,
   SESSION_TYPE_ORDER,
 } from '@/lib/session-types'
-import { computeMonthlyAbsence, dayKey } from '@/lib/absence'
+import { computeMonthlyAbsence, courseExams } from '@/lib/absence'
+import {
+  cairoDayKey,
+  compensationDayKey,
+  formatFullDay,
+  makeDayKey,
+  participationDay,
+  todayKey,
+  type DayKey,
+} from '@/lib/days'
+import { errorText } from '@/lib/utils'
+
+const DAY_MS = 24 * 60 * 60 * 1000
 
 const fullDate = (timestamp: number) =>
   new Date(timestamp).toLocaleDateString('ar-EG', {
@@ -24,6 +39,16 @@ const fullDate = (timestamp: number) =>
     day: 'numeric',
   })
 
+// A moment, in the viewer's own time zone
+const fullDateTime = (timestamp: number) =>
+  new Date(timestamp).toLocaleString('ar-EG', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+
 interface StudentStatsProps {
   userId: number
   onBack: () => void
@@ -31,6 +56,7 @@ interface StudentStatsProps {
 
 interface Participation {
   completedAt: number
+  postCreatedAt?: number | null
   sessionType: string
   chatId: number
   postId: number
@@ -46,14 +72,20 @@ export function StudentStats({ userId, onBack }: StudentStatsProps) {
   const user = useQuery(api.queries.getUser, { userId, chatId })
   const participations = useQuery(api.queries.getUserParticipations, { userId, chatId })
   const [currentDate, setCurrentDate] = useState(new Date())
-  // Only the shown month's exam days are needed, in local time
+  // Only the shown month's exam days are needed. Days are Egypt days, so ask
+  // with a day's margin each side; the absence rules keep the month's own.
   const absenceInputs = useQuery(api.exams.getAbsenceInputs, {
     userId,
     chatId,
-    from: new Date(currentDate.getFullYear(), currentDate.getMonth(), 1).getTime(),
-    to: new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1).getTime(),
+    from: Date.UTC(currentDate.getFullYear(), currentDate.getMonth(), 1) - DAY_MS,
+    to: Date.UTC(currentDate.getFullYear(), currentDate.getMonth() + 1, 1) + DAY_MS,
   })
-  const [selectedDay, setSelectedDay] = useState<number | null>(null)
+  const excusedRows = useQuery(api.attendance.getExcusedDays, { chatId, userId })
+  const excuseDay = useMutation(api.attendance.excuseDay)
+  const unexcuseDay = useMutation(api.attendance.unexcuseDay)
+  const [selectedDay, setSelectedDay] = useState<DayKey | null>(null)
+  const [excuseReason, setExcuseReason] = useState('')
+  const [savingExcuse, setSavingExcuse] = useState(false)
 
   // Loading state - queries haven't returned yet
   if (user === undefined || participations === undefined) {
@@ -94,27 +126,18 @@ export function StudentStats({ userId, onBack }: StudentStatsProps) {
   // We want Sat=0, Sun=1, Mon=2, ..., Fri=6
   const adjustedStartingDay = (startingDayOfWeek + 1) % 7
 
-  // Group participations by date (day level)
-  const participationsByDate: Record<string, Participation[]> = {}
+  // Group participations by day: a participation belongs to its post's day,
+  // a تعويض to the days it makes up
+  const participationsByDate: Record<DayKey, Participation[]> = {}
+  const addTo = (key: DayKey, p: Participation) => {
+    if (!participationsByDate[key]) participationsByDate[key] = []
+    participationsByDate[key].push(p)
+  }
   participations.forEach((p) => {
-    // For compensation participations, show on compensated dates instead of participation date
     if (p.compensatingForDates && p.compensatingForDates.length > 0) {
-      p.compensatingForDates.forEach((compensationDate) => {
-        const date = new Date(compensationDate)
-        const dateKey = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
-        if (!participationsByDate[dateKey]) {
-          participationsByDate[dateKey] = []
-        }
-        participationsByDate[dateKey].push(p)
-      })
+      p.compensatingForDates.forEach((t) => addTo(compensationDayKey(t), p))
     } else {
-      // Regular participations show on their completedAt date
-      const date = new Date(p.completedAt)
-      const dateKey = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
-      if (!participationsByDate[dateKey]) {
-        participationsByDate[dateKey] = []
-      }
-      participationsByDate[dateKey].push(p)
+      addTo(participationDay(p), p)
     }
   })
 
@@ -140,18 +163,69 @@ export function StudentStats({ userId, onBack }: StudentStatsProps) {
     setCurrentDate(new Date())
   }
 
-  const absence = absenceInputs
-    ? computeMonthlyAbsence({
-        year,
-        month,
-        today: dayKey(Date.now()),
-        participations,
-        courseExamTimes: absenceInputs.examTimes,
-        markedExams: absenceInputs.exams,
-        removedAt: absenceInputs.removedAt,
-      })
-    : null
+  const today = todayKey()
+  const excusedByDay = new Map((excusedRows ?? []).map((x) => [x.day, x]))
+  const courseExamDays = absenceInputs?.examTimes.map(cairoDayKey) ?? []
+  const { examOf } = courseExams(absenceInputs?.exams ?? [], courseExamDays)
+  const absence =
+    absenceInputs && excusedRows
+      ? computeMonthlyAbsence({
+          year,
+          month,
+          today,
+          participations,
+          courseExamDays,
+          markedExams: absenceInputs.exams,
+          removedAt: absenceInputs.removedAt,
+          excusedDays: excusedRows.map((x) => x.day),
+        })
+      : null
   const missedUnits = absence?.units.filter((u) => !u.present) ?? []
+  // Ordinary days she missed this month: these can be excused
+  const missedDays = new Set(
+    missedUnits.filter((u) => u.kind === 'day').map((u) => u.days[0])
+  )
+  // A day she can be excused for: a missed ordinary day, or today or later
+  // (ahead of time). Not an exam day, and not once she attended.
+  const attendedOn = (key: DayKey) =>
+    (participationsByDate[key] ?? []).some(
+      (p) => p.sessionType === 'تسميع' || p.sessionType === 'اختبار' || !!p.compensatingForDates?.length
+    )
+  // An excuse that counts: she didn't attend, and it isn't an exam day
+  const isExcused = (key: DayKey) => excusedByDay.has(key) && !examOf.has(key) && !attendedOn(key)
+  const canExcuse = (key: DayKey) =>
+    absence !== null && !examOf.has(key) && !attendedOn(key) && (missedDays.has(key) || key >= today)
+
+  const saveExcuse = async (key: DayKey) => {
+    setSavingExcuse(true)
+    try {
+      await excuseDay({ chatId, userId, day: key, reason: excuseReason.trim() || undefined })
+      toast.success('تم تسجيل الغياب بعذر')
+      setSelectedDay(null)
+    } catch (error) {
+      toast.error(errorText(error, 'تعذر الحفظ'))
+    } finally {
+      setSavingExcuse(false)
+    }
+  }
+
+  const removeExcuse = async (key: DayKey) => {
+    setSavingExcuse(true)
+    try {
+      await unexcuseDay({ chatId, userId, day: key })
+      toast.success('تم إلغاء العذر')
+      setSelectedDay(null)
+    } catch (error) {
+      toast.error(errorText(error, 'تعذر الحفظ'))
+    } finally {
+      setSavingExcuse(false)
+    }
+  }
+
+  const openDay = (key: DayKey) => {
+    setExcuseReason('')
+    setSelectedDay(key)
+  }
   const percent = (fraction: number) =>
     `${Math.round(fraction * 100).toLocaleString('ar-EG')}٪`
   // The month split three ways. Rounded so the parts add up to the big
@@ -218,6 +292,7 @@ export function StudentStats({ userId, onBack }: StudentStatsProps) {
 
       {/* Calendar Section */}
       <div className="flex-1 min-h-0 overflow-auto">
+        <FollowUpBanner userId={userId} name={user.realName || user.telegramName} />
         <Card className="mb-6">
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-6">
@@ -263,28 +338,26 @@ export function StudentStats({ userId, onBack }: StudentStatsProps) {
                     return <div key={`empty-${index}`} className="aspect-square" />
                   }
 
-                  const dateKey = `${year}-${month}-${day}`
+                  const dateKey = makeDayKey(year, month, day)
                   const dayParticipations = participationsByDate[dateKey] || []
                   const hasParticipations = dayParticipations.length > 0
-
-                  // Check if today
-                  const today = new Date()
-                  const isToday =
-                    day === today.getDate() &&
-                    month === today.getMonth() &&
-                    year === today.getFullYear()
+                  const isToday = dateKey === today
+                  const isMissed = missedDays.has(dateKey)
+                  const excused = isExcused(dateKey)
+                  const clickable = hasParticipations || excusedByDay.has(dateKey) || canExcuse(dateKey)
 
                   return (
                     <button
                       type="button"
                       key={day}
-                      disabled={!hasParticipations}
-                      onClick={() => setSelectedDay(day)}
+                      disabled={!clickable}
+                      onClick={() => openDay(dateKey)}
                       className={`
                         rounded-lg border-2 p-0.5 sm:p-1 flex flex-col items-center min-w-0
                         transition-all min-h-[60px] disabled:cursor-default
-                        ${isToday ? 'border-primary' : 'border-border'}
-                        ${hasParticipations ? 'hover:scale-105 cursor-pointer bg-muted/30' : 'bg-background'}
+                        ${isToday ? 'border-primary' : isMissed ? 'border-red-400/50' : 'border-border'}
+                        ${isMissed ? 'bg-red-500/5' : hasParticipations ? 'bg-muted/30' : 'bg-background'}
+                        ${clickable ? 'hover:scale-105 cursor-pointer' : ''}
                       `}
                     >
                       <div className="text-xs font-medium mb-1">
@@ -313,6 +386,11 @@ export function StudentStats({ userId, onBack }: StudentStatsProps) {
                           })}
                         </div>
                       )}
+                      {excused && (
+                        <div className="w-full text-[11px] leading-4 sm:text-xs sm:leading-5 rounded bg-sky-600 text-white font-medium text-center">
+                          بعذر
+                        </div>
+                      )}
                     </button>
                   )
                 })}
@@ -330,8 +408,18 @@ export function StudentStats({ userId, onBack }: StudentStatsProps) {
                     <span className="text-muted-foreground">{type}</span>
                   </span>
                 ))}
+                <span className="flex items-center gap-1.5">
+                  <span className="rounded px-1.5 text-xs leading-5 text-white font-medium bg-sky-600">بعذر</span>
+                  <span className="text-muted-foreground">غياب بعذر</span>
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-4 w-4 rounded border-2 border-red-400/50 bg-red-500/5" />
+                  <span className="text-muted-foreground">غياب</span>
+                </span>
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">اضغطي على اليوم لعرض التفاصيل</p>
+              <p className="mt-2 text-xs text-muted-foreground">
+                اضغطي على اليوم لعرض التفاصيل، أو لتسجيل غياب بعذر في يوم غابته أو يوم قادم
+              </p>
             </div>
           </CardContent>
         </Card>
@@ -343,13 +431,11 @@ export function StudentStats({ userId, onBack }: StudentStatsProps) {
         >
           <DialogContent dir="rtl" className="max-h-[85vh] overflow-y-auto">
             <DialogHeader className="text-right sm:text-right">
-              <DialogTitle>
-                {selectedDay !== null && fullDate(new Date(year, month, selectedDay).getTime())}
-              </DialogTitle>
+              <DialogTitle>{selectedDay !== null && formatFullDay(selectedDay)}</DialogTitle>
             </DialogHeader>
             <ul className="space-y-3">
               {selectedDay !== null &&
-                (participationsByDate[`${year}-${month}-${selectedDay}`] || []).map((p, idx) => {
+                (participationsByDate[selectedDay] || []).map((p, idx) => {
                   const isCompensation = !!p.compensatingForDates?.length
                   return (
                     <li key={idx} className="rounded-lg border p-3 space-y-1">
@@ -380,6 +466,51 @@ export function StudentStats({ userId, onBack }: StudentStatsProps) {
                   )
                 })}
             </ul>
+            {selectedDay !== null && excusedByDay.has(selectedDay) ? (
+              <div className="rounded-lg border border-sky-600/40 bg-sky-500/10 p-3 space-y-2">
+                <p className="font-bold">غياب بعذر</p>
+                {excusedByDay.get(selectedDay)!.reason && (
+                  <p className="text-sm whitespace-pre-wrap">{excusedByDay.get(selectedDay)!.reason}</p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  {fullDateTime(excusedByDay.get(selectedDay)!.createdAt)}
+                  {excusedByDay.get(selectedDay)!.createdByName && ` · ${excusedByDay.get(selectedDay)!.createdByName}`}
+                </p>
+                {!isExcused(selectedDay) && (
+                  <p className="text-xs text-muted-foreground">
+                    لا يُحتسب هذا العذر: حضرت في هذا اليوم أو هو يوم اختبار.
+                  </p>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => removeExcuse(selectedDay)}
+                  disabled={savingExcuse}
+                >
+                  إلغاء العذر
+                </Button>
+              </div>
+            ) : (
+              selectedDay !== null &&
+              canExcuse(selectedDay) && (
+                <div className="rounded-lg border p-3 space-y-2">
+                  <p className="font-bold">{selectedDay >= today ? 'غياب بعذر مسبقاً' : 'لم تحضر هذا اليوم'}</p>
+                  <Textarea
+                    value={excuseReason}
+                    onChange={(e) => setExcuseReason(e.target.value)}
+                    placeholder="السبب (اختياري)"
+                    rows={2}
+                    dir="rtl"
+                  />
+                  <Button size="sm" onClick={() => saveExcuse(selectedDay)} disabled={savingExcuse}>
+                    تسجيل غياب بعذر
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    الغياب بعذر لا يُحسب في نسبة الغياب ولا في قائمة المتابعة.
+                  </p>
+                </div>
+              )
+            )}
           </DialogContent>
         </Dialog>
 
@@ -442,6 +573,20 @@ export function StudentStats({ userId, onBack }: StudentStatsProps) {
                     {absence.present.toLocaleString('ar-EG')})
                   </p>
                 )}
+                {absence.excusedDays.length > 0 && (
+                  <div>
+                    <h3 className="font-bold mb-2">
+                      غياب بعذر ({absence.excusedDays.length.toLocaleString('ar-EG')})
+                    </h3>
+                    <ul className="flex flex-wrap gap-1.5 text-sm">
+                      {absence.excusedDays.map((d) => (
+                        <li key={d} className="rounded-md px-2 leading-7 text-white font-medium bg-sky-600">
+                          {chipDate(d)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {missedUnits.length > 0 && (
                   <div>
                     <h3 className="font-bold mb-2">الغياب</h3>
@@ -464,12 +609,16 @@ export function StudentStats({ userId, onBack }: StudentStatsProps) {
                   </div>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  كل يوم قبل اليوم يُحسب. يحضر اليوم بتسميع أو اختبار أو تعويض عنه. الاختبار يُحسب مرة واحدة ولو امتد عدة أيام، ويكفي أن تختبر في أحد أيامه، ولا يُحسب إلا بعد انتهاء آخر أيامه. نسبة التعويض: الأيام التي حضرتها بالتعويض فقط مقسومة على كل ما حضرته، والاختبار الذي اختبرته يُحسب حضورًا في الوقت.
+                  كل يوم قبل اليوم يُحسب، ويوم المشاركة هو يوم منشور الحلقة. يحضر اليوم بتسميع أو اختبار أو تعويض عنه، والغياب بعذر لا يُحسب. الاختبار يُحسب مرة واحدة ولو امتد عدة أيام، ويكفي أن تختبر في أحد أيامه، ولا يُحسب إلا بعد انتهاء آخر أيامه. نسبة التعويض: الأيام التي حضرتها بالتعويض فقط مقسومة على كل ما حضرته، والاختبار الذي اختبرته يُحسب حضورًا في الوقت.
                 </p>
               </div>
             )}
           </CardContent>
         </Card>
+
+        <div className="mt-6">
+          <StudentNotes userId={userId} />
+        </div>
       </div>
     </div>
   )

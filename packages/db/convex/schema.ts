@@ -150,10 +150,43 @@ export default defineSchema({
     // and admins can't add her to a halaqa; her halaqa data is untouched.
     // Cleared when an admin adds her back or she signs up herself via the bot.
     removedAt: v.optional(v.number()),
+    // Follow-up on absences (سجل الحضور → متابعة الغياب). Set when an admin
+    // records that she was contacted (تم التواصل); cleared when she replied
+    // (تم الرد), which sets followUpResolvedAt. Absences up to that day no
+    // longer put her on the list. See docs/follow-up.md.
+    followUpSince: v.optional(v.number()),
+    followUpResolvedAt: v.optional(v.number()),
   })
     .index("by_chat", ["chatId"])
     .index("by_user", ["userId"])
     .index("by_chat_user", ["chatId", "userId"]),
+
+  // Admins' notes on a student in one course, shown on her page. Follow-up
+  // marks add a note too (kind "followup" / "reply"). Only the author may
+  // delete a note.
+  studentNotes: defineTable({
+    chatId: v.number(), // Discussion group of the course
+    userId: v.number(), // users.userId of the student
+    text: v.string(),
+    kind: v.string(), // "note" | "followup" (تم التواصل) | "reply" (تم الرد)
+    authorId: v.optional(v.number()), // Telegram user ID of the admin; unset for the bot
+    createdAt: v.number(),
+  }).index("by_chat_user", ["chatId", "userId"]),
+
+  // Days an admin excused a student's absence (غياب بعذر). An excused day is
+  // left out of نسبة الغياب and the follow-up list. Exams can't be excused,
+  // and attending on the day wins over the excuse. Future days may be excused
+  // ahead of time. See docs/absence-rate.md.
+  excusedAbsences: defineTable({
+    chatId: v.number(),
+    userId: v.number(),
+    day: v.string(), // "YYYY-MM-DD", the halaqa day (Egypt time)
+    reason: v.optional(v.string()),
+    createdBy: v.optional(v.number()), // Telegram user ID of the admin
+    createdAt: v.number(),
+  })
+    .index("by_chat_user_day", ["chatId", "userId", "day"])
+    .index("by_chat_day", ["chatId", "day"]),
 
   // An exam that admins marked as one exam held over one or more days.
   // A student only needs to sit it (اختبار) on one of its days. Exam days

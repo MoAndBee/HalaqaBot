@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import { computeMonthlyAbsence, dayKey, type AbsenceInput, type AbsenceParticipation } from './absence'
+import { computeMonthlyAbsence, type AbsenceInput, type AbsenceParticipation } from './absence'
+import { cairoDayKey } from './days'
 
-// Local-time timestamp, mid-morning like real halaqas
-const at = (month: number, d: number, hour = 8) => new Date(2026, month - 1, d, hour).getTime()
+// Egypt time (UTC+2 outside summer), mid-morning like real halaqas
+const at = (month: number, d: number, hour = 8) => Date.UTC(2026, month - 1, d, hour - 2)
 
 const tasmee = (month: number, d: number): AbsenceParticipation => ({
   completedAt: at(month, d),
@@ -15,19 +16,21 @@ const exam = (month: number, d: number): AbsenceParticipation => ({
 const makeUp = (doneMonth: number, doneDay: number, ...forDays: [number, number][]): AbsenceParticipation => ({
   completedAt: at(doneMonth, doneDay),
   sessionType: 'تعويض',
-  compensatingForDates: forDays.map(([m, d]) => at(m, d, 0)),
+  // The compensation picker stores the chosen day as UTC midnight
+  compensatingForDates: forDays.map(([m, d]) => Date.UTC(2026, m - 1, d)),
 })
 
 // November 2026, viewed on Nov 11: Nov 1..10 are countable
-const base = (over: Partial<AbsenceInput>): AbsenceInput => ({
+// Exam times by anyone in the course, turned into days like the student page does
+const base = ({ courseExamTimes = [], ...over }: Partial<AbsenceInput> & { courseExamTimes?: number[] }): AbsenceInput => ({
   year: 2026,
   month: 10,
   today: '2026-11-11',
   participations: [],
-  courseExamTimes: [],
   markedExams: [],
   removedAt: null,
   ...over,
+  courseExamDays: courseExamTimes.map(cairoDayKey),
 })
 
 const everyDay = (from: number, to: number, skip: number[] = []) => {
@@ -36,9 +39,9 @@ const everyDay = (from: number, to: number, skip: number[] = []) => {
   return out
 }
 
-describe('dayKey', () => {
+describe('cairoDayKey', () => {
   test('pads month and day', () => {
-    expect(dayKey(at(3, 5))).toBe('2026-03-05')
+    expect(cairoDayKey(at(3, 5))).toBe('2026-03-05')
   })
 })
 
@@ -248,5 +251,65 @@ describe('نسبة التعويض', () => {
     expect(oct.present).toBe(2)
     expect(oct.compensatedDays).toBe(1)
     expect(oct.compensationRate).toBeCloseTo(0.5)
+  })
+})
+
+describe('halaqa day', () => {
+  test('a participation belongs to its post\'s day, even when done after midnight', () => {
+    // Post on Nov 4 evening, turn finished 00:30 on Nov 5 (Egypt time)
+    const late: AbsenceParticipation = {
+      completedAt: at(11, 5, 0) + 30 * 60 * 1000,
+      postCreatedAt: at(11, 4, 21),
+      sessionType: 'تسميع',
+    }
+    const r = computeMonthlyAbsence(base({ participations: [...everyDay(1, 10, [4, 5]), late] }))
+    expect(r.units.filter((u) => !u.present).map((u) => u.days[0])).toEqual(['2026-11-05'])
+  })
+
+  test('days are Egypt days: 23:30 Egypt time stays on that day', () => {
+    expect(cairoDayKey(at(11, 4, 23) + 30 * 60 * 1000)).toBe('2026-11-04')
+    expect(cairoDayKey(at(11, 5, 0) + 30 * 60 * 1000)).toBe('2026-11-05')
+  })
+})
+
+describe('غياب بعذر', () => {
+  test('an excused day she missed is neither present nor absent', () => {
+    const r = computeMonthlyAbsence(
+      base({ participations: everyDay(1, 10, [4, 7]), excusedDays: ['2026-11-04'] })
+    )
+    expect(r.required).toBe(9)
+    expect(r.absent).toBe(1)
+    expect(r.excusedDays).toEqual(['2026-11-04'])
+  })
+
+  test('attending wins over an excuse, a تعويض included', () => {
+    const r = computeMonthlyAbsence(
+      base({
+        participations: [...everyDay(1, 10, [4]), makeUp(11, 9, [11, 4])],
+        excusedDays: ['2026-11-04', '2026-11-06'],
+      })
+    )
+    expect(r.required).toBe(10)
+    expect(r.absent).toBe(0)
+    expect(r.excusedDays).toEqual([])
+  })
+
+  test('an exam day can\'t be excused', () => {
+    const r = computeMonthlyAbsence(
+      base({
+        participations: everyDay(1, 10, [8]),
+        courseExamTimes: [at(11, 8)],
+        excusedDays: ['2026-11-08'],
+      })
+    )
+    expect(r.absent).toBe(1)
+    expect(r.excusedDays).toEqual([])
+  })
+
+  test('excused days outside the counted period are ignored', () => {
+    const r = computeMonthlyAbsence(
+      base({ participations: everyDay(3, 10), excusedDays: ['2026-11-01', '2026-11-11', '2026-11-20'] })
+    )
+    expect(r.excusedDays).toEqual([])
   })
 })

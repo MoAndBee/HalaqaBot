@@ -12,6 +12,9 @@ exam.
 
 - **Every calendar day is a halaqa day.** There are no break days. A day with
   no activity at all in the course still counts.
+- **Which day.** A participation belongs to the day its **post** was made
+  (halaqas are organised by post), in Egypt time, for every admin wherever
+  she lives. A تسميع finished after midnight still counts for the post's day.
 - **Ordinary day.** She attended if, that day, she did **تسميع** or **اختبار**,
   or a **تعويض** covers it (`compensatingForDates`). A تعويض counts for the
   days it makes up, not for the day it was done, like the attendance record.
@@ -42,6 +45,21 @@ add up to 100%.
 - It uses the same counted days as نسبة الغياب (not today, not before her
   first participation, not after removal).
 
+## غياب بعذر (excused absence)
+
+On her calendar, an admin can click a day she missed, or today or any later
+day (to excuse it ahead of time), and record **غياب بعذر** with an optional
+reason. Stored in `excusedAbsences`, one row per day.
+
+- An excused day she didn't attend is left out entirely: neither present nor
+  absent, so it lowers the number of counted days. The card lists these days.
+- Attending wins: if she does تسميع or اختبار that day, or a تعويض later
+  covers it, the day counts as attended. The excuse stays recorded (and shows
+  on the calendar dialog) until an admin removes it.
+- Exams can't be excused. A marked exam's days are refused; an excuse on a day
+  that later turns out to be an exam day is ignored.
+- It also keeps the day off the follow-up list (docs/follow-up.md).
+
 ## What isn't counted
 
 - **Today is never counted.** Only days before today, so nobody shows as absent
@@ -59,8 +77,12 @@ add up to 100%.
 
 ## Time zone
 
-Days are calendar days in the viewer's local time, like the rest of the web
-app. Marked exam days are stored as `"YYYY-MM-DD"` strings.
+Days are Egypt days (`Africa/Cairo`, daylight saving included), the day each
+participation's post was made, so every admin sees the same days wherever she
+lives. A تعويض date is the calendar day the picker stored (as UTC midnight).
+Clock times, like when a تعويض was done or a note was written, are shown in
+the viewer's own time zone. Marked exam days and excused days are stored as
+`"YYYY-MM-DD"` strings. The day logic is in `packages/web/src/lib/days.ts`.
 
 ## Exams page
 
@@ -73,7 +95,8 @@ halaqa.
 
 ## Cost
 
-The student page reads her own history (`by_user` index), the course's marked
-exams, and only the shown month's اختبار rows through the
+The student page reads her own history (`by_user` index) with each row's post,
+her excused days, the course's marked exams, and only the shown month's
+اختبار rows through the
 `participationHistory.by_chat_type_completed` index. It doesn't scan the
 course's whole history.
