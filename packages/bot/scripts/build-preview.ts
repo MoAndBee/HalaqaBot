@@ -74,11 +74,16 @@ export async function deployConvexAndBuildWebApp(
   const env = { CONVEX_DEPLOY_KEY: deployKey, VITE_BOT_API_URL: "" };
 
   if (deployment.kind === "preview") {
+    // `convex deploy --cmd` gets a script path, not the command itself: on
+    // Workers Builds the CLI's arguments were split again at spaces, so a
+    // command with spaces failed with "too many arguments for 'deploy'".
+    const webBuildScript = path.join(OUT_DIR, "build-web.sh");
+    writeFileSync(webBuildScript, `#!/bin/sh\nset -e\n${webBuild}\n`, { mode: 0o755 });
     // Its own deployment, created on first push. CONVEX_AUTH_JWKS comes from
     // the Convex project's default environment variables for previews.
     await run(
       ["bunx", "convex", "deploy", "--preview-create", previewName, "--typecheck", "disable",
-        "--cmd-url-env-var-name", "VITE_CONVEX_URL", "--cmd", webBuild],
+        "--cmd-url-env-var-name", "VITE_CONVEX_URL", "--cmd", webBuildScript],
       DB_DIR,
       env,
     );
