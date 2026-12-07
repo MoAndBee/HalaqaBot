@@ -1426,6 +1426,8 @@ export const getAddableSupervisors = query({
     return admins
       // No longer an admin in Telegram: kept for past halaqas' names only
       .filter((admin) => admin.removedAt === undefined)
+      // The bot is a channel admin too, but never supervises a halaqa
+      .filter((admin) => !admin.isBot)
       .filter((admin) => !current.has(admin.userId))
       .map((admin) => ({
         userId: admin.userId,

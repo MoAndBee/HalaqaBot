@@ -106,3 +106,22 @@ describe("syncing admins from Telegram", () => {
     expect(rows.every((r) => r.removedAt === undefined)).toBe(true);
   });
 });
+
+describe("the bot as a channel admin", () => {
+  test("is not offered in the add-supervisor list and can't be added", async () => {
+    const { bot, staying } = await fixture();
+    const BOT_USER = 399;
+    await bot.mutation(api.mutations.syncChannelAdmins, {
+      channelId: CHANNEL,
+      admins: [asTelegram(STAYING, "Staying"), { ...asTelegram(BOT_USER, "Halaqa Bot"), isBot: true }],
+    });
+    await staying.mutation(api.mutations.startNewSession, {
+      chatId: CHAT, postId: POST + 1, teacherName: "T", supervisorUserId: STAYING,
+    });
+    const next = { ...session, postId: POST + 1 };
+    expect(await staying.query(api.queries.getAddableSupervisors, next)).toEqual([]);
+    await expect(staying.mutation(api.mutations.addSessionSupervisor, {
+      chatId: CHAT, postId: POST + 1, sessionNumber: 1, supervisorUserId: BOT_USER,
+    })).rejects.toThrow("يمكن إضافة المشرفات من إداريات القناة فقط");
+  });
+});
