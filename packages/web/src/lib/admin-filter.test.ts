@@ -5,6 +5,7 @@ import {
   encodeAdminFilter,
   filterByAdmin,
   resolveAdminFilter,
+  studentCount,
 } from './admin-filter'
 
 const SARA = 1
@@ -42,6 +43,12 @@ describe('admin filter', () => {
     expect(resolveAdminFilter(77, students, SARA, admins)).toBe('mine')
     expect(resolveAdminFilter(null, students, 99, admins)).toBe('all')
     expect(resolveAdminFilter('mine', students, null, admins)).toBe('all')
+  })
+
+  test('counts students with Arabic number agreement', () => {
+    expect([1, 2, 3, 10, 11, 100, 103].map(studentCount)).toEqual([
+      'طالبة واحدة', 'طالبتان', '٣ طالبات', '١٠ طالبات', '١١ طالبة', '١٠٠ طالبة', '١٠٣ طالبات',
+    ])
   })
 
   test('round-trips through a string', () => {

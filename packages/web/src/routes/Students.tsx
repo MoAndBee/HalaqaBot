@@ -15,7 +15,7 @@ import { RemoveStudentModal } from '~/components/RemoveStudentModal'
 import { foldArabic } from '~/lib/manual-list'
 import { useSelectedChannel } from '~/contexts/TelegramAuthContext'
 import { AdminFilterSelect, AdminPicker, AssigneeBadge, useAdminFilter } from '~/components/AdminFilter'
-import { filterByAdmin } from '@/lib/admin-filter'
+import { filterByAdmin, studentCount } from '@/lib/admin-filter'
 import { errorText } from '@/lib/utils'
 
 const fold = (value: string) => foldArabic(value.toLowerCase())
@@ -85,7 +85,7 @@ export default function Students() {
     try {
       const count = await assignStudents({ chatId, userIds: [...selected], adminId: assignTo })
       const who = assignTo === null ? 'بدون مسؤولة' : `مع ${nameOf(assignTo) ?? 'المسؤولة'}`
-      toast.success(`${count.toLocaleString('ar-EG')} طالبة الآن ${who}`)
+      toast.success(`${studentCount(count)} الآن ${who}`)
       stopSelecting()
     } catch (error) {
       toast.error(errorText(error, 'تعذر التعيين'))

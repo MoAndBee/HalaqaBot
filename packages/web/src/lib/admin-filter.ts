@@ -68,6 +68,15 @@ export function adminFilterLabel(filter: AdminFilter, admins: CourseAdmin[]): st
   return admins.find((a) => a.userId === filter)?.name ?? 'مسؤولة'
 }
 
+/** "طالبة واحدة", "طالبتان", "٣ طالبات", "١١ طالبة": Arabic number agreement */
+export function studentCount(n: number): string {
+  if (n === 1) return 'طالبة واحدة'
+  if (n === 2) return 'طالبتان'
+  const num = n.toLocaleString('ar-EG')
+  const rest = n % 100
+  return rest >= 3 && rest <= 10 ? `${num} طالبات` : `${num} طالبة`
+}
+
 // Select values are strings
 export const encodeAdminFilter = (filter: AdminFilter): string => String(filter)
 export function decodeAdminFilter(value: string | null): AdminFilter | null {
