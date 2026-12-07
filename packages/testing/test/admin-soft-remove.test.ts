@@ -86,7 +86,7 @@ describe("an admin removed in Telegram", () => {
 });
 
 describe("syncing admins from Telegram", () => {
-  test("leaves out bots, this one included", async () => {
+  test("keeps bots, this one included, and flags them", async () => {
     const { AdminSyncService } = await import("../../bot/src/services/admin-sync.service");
     const telegram = {
       getChatAdministrators: async () => [
@@ -96,6 +96,13 @@ describe("syncing admins from Telegram", () => {
       ],
     };
     const service = new AdminSyncService({} as never, telegram as never);
-    expect((await service.fetchChannelAdmins(CHANNEL)).map((a) => a.userId)).toEqual([1, 3]);
+    const admins = await service.fetchChannelAdmins(CHANNEL);
+    expect(admins.map((a) => [a.userId, a.isBot ?? false])).toEqual([[1, false], [2, true], [3, false]]);
+
+    const { t } = await createConvexEmulator();
+    await t.withIdentity({ subject: "bot" }).mutation(api.mutations.syncChannelAdmins, { channelId: CHANNEL, admins });
+    const rows = await t.run((ctx) => ctx.db.query("channelAdmins").collect());
+    expect(rows.find((r) => r.userId === 2)).toMatchObject({ isBot: true });
+    expect(rows.every((r) => r.removedAt === undefined)).toBe(true);
   });
 });

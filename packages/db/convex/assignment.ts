@@ -28,7 +28,8 @@ function adminName(admin: Doc<"channelAdmins">): string {
 /**
  * The current admins of the course whose discussion group (or channel) is
  * chatId, alphabetically. Removed admins are left out: their students count
- * as غير موزعة until someone reassigns them.
+ * as غير موزعة until someone reassigns them. Bots (the bot itself is a channel
+ * admin) are left out too: they're in channelAdmins but can't follow anyone up.
  */
 export async function courseAdmins(db: Db, chatId: number): Promise<{ userId: number; name: string }[]> {
   const byChat = await db
@@ -47,7 +48,8 @@ export async function courseAdmins(db: Db, chatId: number): Promise<{ userId: nu
       .withIndex("by_channel", (q) => q.eq("channelId", channel.channelId))
       .collect();
     for (const row of rows) {
-      if (row.removedAt === undefined && !admins.has(row.userId)) admins.set(row.userId, adminName(row));
+      if (row.removedAt !== undefined || row.isBot || admins.has(row.userId)) continue;
+      admins.set(row.userId, adminName(row));
     }
   }
   return [...admins]

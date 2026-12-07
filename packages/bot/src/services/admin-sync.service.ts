@@ -8,6 +8,7 @@ export interface ChannelAdmin {
   firstName?: string;
   lastName?: string;
   username?: string;
+  isBot?: boolean;
 }
 
 export class AdminSyncService {
@@ -30,17 +31,14 @@ export class AdminSyncService {
           (member) =>
             member.status === "creator" || member.status === "administrator"
         )
-        // Bots (this one included) administer the channel too, but aren't
-        // people: never offered as a supervisor or a responsible admin, and
-        // can't sign in to the web app. A bot synced before this is marked
-        // removed at the next sync.
-        .filter((member) => !member.user.is_bot)
         .map((member) => ({
           userId: member.user.id,
           status: member.status as "creator" | "administrator",
           firstName: member.user.first_name,
           lastName: member.user.last_name,
           username: member.user.username,
+          // The bot itself is listed too; kept, but not offered as المسؤولة
+          ...(member.user.is_bot ? { isBot: true } : {}),
         }));
 
       console.log(`✅ Fetched ${admins.length} admins for channel ${channelId}`);

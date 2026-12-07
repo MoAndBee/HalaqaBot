@@ -294,6 +294,9 @@ export default defineSchema({
     lastName: v.optional(v.string()),
     username: v.optional(v.string()),
     preferredName: v.optional(v.string()), // Custom name set by admin via "تعديل اسم المشرفة"
+    // A bot that administers the channel (Telegram lists the bot itself).
+    // Kept like any admin, but not offered as المسؤولة. Set by the sync.
+    isBot: v.optional(v.boolean()),
     // Set when the admin is no longer an admin in Telegram. The row is kept so
     // her name still shows on the halaqas she supervised; a removed row grants
     // no access and is not offered as a supervisor. Cleared if she returns.

@@ -11,6 +11,7 @@ const OTHER_CHAT = -100802;
 const SARA = 701; // admin of CHANNEL
 const MARYAM = 702; // admin of CHANNEL
 const OUTSIDER = 703; // admin of OTHER_CHANNEL only
+const BOT = 704; // the bot itself, an admin of CHANNEL
 const FATIMA = 711;
 const HUDA = 712;
 const AMNA = 713;
@@ -24,6 +25,9 @@ async function fixture() {
     await ctx.db.insert("channelAdmins", { channelId: CHANNEL, userId: SARA, status: "creator", firstName: "سارة", updatedAt: 1 });
     await ctx.db.insert("channelAdmins", {
       channelId: CHANNEL, userId: MARYAM, status: "administrator", firstName: "Maryam", preferredName: "مريم", updatedAt: 1,
+    });
+    await ctx.db.insert("channelAdmins", {
+      channelId: CHANNEL, userId: BOT, status: "administrator", firstName: "Halaqa Bot", isBot: true, updatedAt: 1,
     });
     await ctx.db.insert("channelAdmins", { channelId: OTHER_CHANNEL, userId: OUTSIDER, status: "creator", firstName: "Out", updatedAt: 1 });
     for (const [userId, name] of [[FATIMA, "فاطمة علي"], [HUDA, "هدى رمضان"], [AMNA, "آمنة خالد"]] as const) {
@@ -48,7 +52,7 @@ const assignees = async (caller: any) =>
   );
 
 describe("responsible admin", () => {
-  test("lists the course's current admins and says which one is the caller", async () => {
+  test("lists the course's current admins, not bots, and says which one is the caller", async () => {
     const { sara, outsider } = await fixture();
     expect(await sara.query(api.assignment.getCourseAdmins, { chatId: CHAT })).toEqual({
       me: SARA,
@@ -94,6 +98,9 @@ describe("responsible admin", () => {
     const { sara, outsider, t } = await fixture();
     await expect(
       sara.mutation(api.assignment.assignStudents, { chatId: CHAT, userIds: [FATIMA], adminId: OUTSIDER }),
+    ).rejects.toThrow("يمكن التعيين لإداريات الدورة فقط");
+    await expect(
+      sara.mutation(api.assignment.assignStudents, { chatId: CHAT, userIds: [FATIMA], adminId: BOT }),
     ).rejects.toThrow("يمكن التعيين لإداريات الدورة فقط");
     await expect(
       outsider.mutation(api.assignment.assignStudents, { chatId: CHAT, userIds: [FATIMA], adminId: OUTSIDER }),

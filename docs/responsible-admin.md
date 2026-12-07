@@ -18,7 +18,9 @@ can cover for each other, and so a wrong assignment never hides a student.
 
 - One admin per student per course. A student in two courses can have a
   different admin in each.
-- Only current admins of the course (`channelAdmins` without `removedAt`).
+- Only current admins of the course (`channelAdmins` without `removedAt`),
+  and not bots: Telegram lists the bot itself as a channel admin, so the sync
+  keeps its row with `isBot` set and it is left out of these options.
   When an admin is removed in Telegram, her students show as غير موزعة until
   someone reassigns them; her old assignment is kept in the row but ignored.
 - Any admin of the course may assign or reassign any student on its roster.
