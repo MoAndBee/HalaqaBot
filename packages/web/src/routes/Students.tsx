@@ -84,7 +84,7 @@ export default function Students() {
     setIsAssigning(true)
     try {
       const count = await assignStudents({ chatId, userIds: [...selected], adminId: assignTo })
-      const who = assignTo === null ? 'بدون مشرفة' : `مع ${nameOf(assignTo) ?? 'المشرفة'}`
+      const who = assignTo === null ? 'بدون مسؤولة' : `مع ${nameOf(assignTo) ?? 'المسؤولة'}`
       toast.success(`${count.toLocaleString('ar-EG')} طالبة الآن ${who}`)
       stopSelecting()
     } catch (error) {
@@ -161,7 +161,7 @@ export default function Students() {
         {query
           ? 'البحث في كل طالبات الدورة'
           : selecting
-            ? 'اضغطي على الطالبات لتحديدهن، ثم اختاري المشرفة في الأسفل'
+            ? 'اضغطي على الطالبات لتحديدهن، ثم اختاري المسؤولة في الأسفل'
             : null}
       </p>
 

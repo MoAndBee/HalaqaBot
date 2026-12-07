@@ -1,4 +1,4 @@
-# المشرفة المسؤولة: each student's responsible admin
+# المسؤولة: each student's responsible admin
 
 Each student on a course's roster can have one admin who follows up with her
 (`channelStudents.assignedAdminId`). The backend is
@@ -31,8 +31,8 @@ can cover for each other, and so a wrong assignment never hides a student.
   admin, each with its count. Each card shows «مع فلانة», «معي» or «غير
   موزعة». Search ignores the filter and covers the whole course.
   **توزيع الطالبات** turns on selection: tap students (or تحديد المعروضات),
-  choose an admin or بدون مشرفة, then تعيين.
-- **Her page:** the المشرفة المسؤولة card, to change her admin. If she belongs
+  choose an admin or بدون مسؤولة, then تعيين.
+- **Her page:** the المسؤولة card, to change her admin. If she belongs
   to another admin it says so («هذه الطالبة مع فلانة، ويمكنكِ متابعتها
   أيضاً»).
 - **سجل الحضور:** the same filter at the top of both tabs. In متابعة الغياب,

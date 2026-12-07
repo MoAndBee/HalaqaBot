@@ -156,7 +156,7 @@ export default defineSchema({
     // longer put her on the list. See docs/follow-up.md.
     followUpSince: v.optional(v.number()),
     followUpResolvedAt: v.optional(v.number()),
-    // المشرفة المسؤولة: the admin (Telegram user ID) who follows up with her
+    // المسؤولة: the admin (Telegram user ID) who follows up with her
     // in this course. A filter, not a lock: any admin may still see and act on
     // her. Unset, or an admin no longer active, counts as غير موزعة. See
     // docs/responsible-admin.md.

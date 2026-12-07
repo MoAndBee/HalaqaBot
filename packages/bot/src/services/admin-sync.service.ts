@@ -30,6 +30,11 @@ export class AdminSyncService {
           (member) =>
             member.status === "creator" || member.status === "administrator"
         )
+        // Bots (this one included) administer the channel too, but aren't
+        // people: never offered as a supervisor or a responsible admin, and
+        // can't sign in to the web app. A bot synced before this is marked
+        // removed at the next sync.
+        .filter((member) => !member.user.is_bot)
         .map((member) => ({
           userId: member.user.id,
           status: member.status as "creator" | "administrator",

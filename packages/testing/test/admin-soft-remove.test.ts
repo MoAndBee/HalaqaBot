@@ -84,3 +84,18 @@ describe("an admin removed in Telegram", () => {
     expect((await leaving.query(api.queries.getMyChannels, { userId: LEAVING })).length).toBe(1);
   });
 });
+
+describe("syncing admins from Telegram", () => {
+  test("leaves out bots, this one included", async () => {
+    const { AdminSyncService } = await import("../../bot/src/services/admin-sync.service");
+    const telegram = {
+      getChatAdministrators: async () => [
+        { status: "creator", user: { id: 1, is_bot: false, first_name: "سارة" } },
+        { status: "administrator", user: { id: 2, is_bot: true, first_name: "Halaqa Bot", username: "halaqa_bot" } },
+        { status: "administrator", user: { id: 3, is_bot: false, first_name: "مريم" } },
+      ],
+    };
+    const service = new AdminSyncService({} as never, telegram as never);
+    expect((await service.fetchChannelAdmins(CHANNEL)).map((a) => a.userId)).toEqual([1, 3]);
+  });
+});

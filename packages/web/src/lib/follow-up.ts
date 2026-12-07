@@ -31,7 +31,7 @@ export interface RosterStudent {
   followUpSince: number | null
   followUpResolvedAt: number | null
   followUpNote: { text: string; createdAt: number } | null
-  // المشرفة المسؤولة (lib/admin-filter.ts); null for غير موزعة
+  // المسؤولة (lib/admin-filter.ts); null for غير موزعة
   assignedAdminId?: number | null
 }
 
