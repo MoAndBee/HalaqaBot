@@ -6,6 +6,9 @@ backend in `packages/db/convex/attendance.ts`. Keep this page and those files
 in step. Days follow the rules in docs/absence-rate.md: a participation belongs
 to its post's day in Egypt time, and today never counts.
 
+Both tabs have the «عرض» filter by المشرفة المسؤولة (طالباتي, الكل, غير
+موزعة, an admin): see docs/responsible-admin.md.
+
 ## متابعة الغياب (follow-up list)
 
 ### غابت آخر ٣ أيام

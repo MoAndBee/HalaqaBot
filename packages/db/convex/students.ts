@@ -14,6 +14,7 @@ import {
   studentDisplayName,
 } from "./enrollment";
 import { ADMIN_PASSCODE } from "./mutations";
+import { activeAssignee, courseAdmins } from "./assignment";
 
 const rosterEntry = v.object({
   userId: v.number(),
@@ -25,6 +26,8 @@ const rosterEntry = v.object({
   // Set when another student on this roster has the same name (spelling
   // variants folded): likely one person with two accounts. Shared by the pair.
   duplicateKey: v.union(v.string(), v.null()),
+  // المشرفة المسؤولة: a current admin of the course, else null (غير موزعة)
+  assignedAdminId: v.union(v.number(), v.null()),
 });
 
 /**
@@ -42,14 +45,19 @@ export const getRoster = query({
       .withIndex("by_chat", (q) => q.eq("chatId", args.chatId))
       .collect();
 
+    const adminIds = new Set((await courseAdmins(ctx.db, args.chatId)).map((a) => a.userId));
     const students: Doc<"users">[] = [];
+    const assignee = new Map<number, number | null>();
     for (const enrollment of enrollments) {
       if (enrollment.removedAt !== undefined) continue;
       const user = await ctx.db
         .query("users")
         .withIndex("by_user_id", (q) => q.eq("userId", enrollment.userId))
         .first();
-      if (user) students.push(user);
+      if (user) {
+        students.push(user);
+        assignee.set(user.userId, activeAssignee(enrollment, adminIds));
+      }
     }
 
     const byName = new Map<string, number>();
@@ -69,6 +77,7 @@ export const getRoster = query({
           username: user.username,
           isManual: user.userId < 0,
           duplicateKey: (byName.get(key) ?? 0) > 1 ? key : null,
+          assignedAdminId: assignee.get(user.userId) ?? null,
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name, "ar") || a.userId - b.userId);

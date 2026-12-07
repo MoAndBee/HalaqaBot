@@ -1,0 +1,47 @@
+# المشرفة المسؤولة: each student's responsible admin
+
+Each student on a course's roster can have one admin who follows up with her
+(`channelStudents.assignedAdminId`). The backend is
+`packages/db/convex/assignment.ts` (tests in
+`packages/testing/test/responsible-admin.test.ts`); the filter logic is
+`packages/web/src/lib/admin-filter.ts` (tests in `admin-filter.test.ts`).
+
+## A filter, not a lock
+
+Every admin of the course still sees every student and can do everything with
+her: open her page, add notes, mark تم التواصل / تم الرد, excuse a day, add
+her to a halaqa. Notes and follow-up marks already record who wrote them, so
+the responsible admin sees who else contacted her student. This is so admins
+can cover for each other, and so a wrong assignment never hides a student.
+
+## Who can be assigned
+
+- One admin per student per course. A student in two courses can have a
+  different admin in each.
+- Only current admins of the course (`channelAdmins` without `removedAt`).
+  When an admin is removed in Telegram, her students show as غير موزعة until
+  someone reassigns them; her old assignment is kept in the row but ignored.
+- Any admin of the course may assign or reassign any student on its roster.
+  `assignStudents` is all-or-nothing: one student who isn't on the roster fails
+  the whole call.
+
+## Where it shows
+
+- **الطالبات:** a «عرض» filter: طالباتي, الكل, غير موزعة, then each other
+  admin, each with its count. Each card shows «مع فلانة», «معي» or «غير
+  موزعة». Search ignores the filter and covers the whole course.
+  **توزيع الطالبات** turns on selection: tap students (or تحديد المعروضات),
+  choose an admin or بدون مشرفة, then تعيين.
+- **Her page:** the المشرفة المسؤولة card, to change her admin. If she belongs
+  to another admin it says so («هذه الطالبة مع فلانة، ويمكنكِ متابعتها
+  أيضاً»).
+- **سجل الحضور:** the same filter at the top of both tabs. In متابعة الغياب,
+  students who aren't the viewer's own show «مع فلانة» or «غير موزعة».
+
+## Which view opens
+
+The choice is remembered per course on the device (`localStorage`), shared by
+both pages. With no choice yet, the page opens on طالباتي if the admin has at
+least one student, else on الكل (a head supervisor with none, or before
+students are distributed). A remembered admin who has left the course falls
+back to that default.

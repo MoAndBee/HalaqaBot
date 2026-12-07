@@ -4,6 +4,7 @@ import type { DataModel, Doc } from "./_generated/dataModel";
 import type { GenericDatabaseReader } from "convex/server";
 import { requireChatAccess, requireStudentAccess, type Caller } from "./auth";
 import { studentDisplayName } from "./enrollment";
+import { activeAssignee, courseAdmins } from "./assignment";
 
 // سجل الحضور (attendance record): the absence follow-up list, the daily
 // attendance tab, student notes and excused absences (غياب بعذر).
@@ -145,6 +146,7 @@ export const getCourseAttendance = query({
     const postTime = await postTimes(ctx.db, rows);
 
     const active = enrollments.filter((e) => e.removedAt === undefined);
+    const adminIds = new Set((await courseAdmins(ctx.db, args.chatId)).map((a) => a.userId));
     const users = await Promise.all(
       active.map((e) =>
         ctx.db
@@ -183,6 +185,7 @@ export const getCourseAttendance = query({
           followUpSince: e.followUpSince ?? null,
           followUpResolvedAt: e.followUpResolvedAt ?? null,
           followUpNote: note ? { text: note.text, createdAt: note.createdAt } : null,
+          assignedAdminId: activeAssignee(e, adminIds),
         },
       ];
     });
