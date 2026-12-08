@@ -185,6 +185,9 @@ export default function PostDetail() {
     api.queries.getSessionSupervisors,
     data?.currentSession ? { chatId, postId, sessionNumber: data.currentSession, channelId: CHANNEL_ID } : 'skip'
   )
+  // Only a supervisor of the shown session may edit her own preferred name
+  const isCurrentUserSupervisor =
+    !!telegramUser && !!supervisors?.some((s) => s.userId === telegramUser.id)
   // Channel admins who can still be added as supervisors (only while the picker is open)
   const addableSupervisors = useQuery(
     api.queries.getAddableSupervisors,
@@ -748,7 +751,7 @@ export default function PostDetail() {
   }
 
   const handleEditSupervisorName = async () => {
-    if (!telegramUser || !data) return
+    if (!telegramUser || !data || !isCurrentUserSupervisor) return
 
     const currentSession = selectedSession ?? data.currentSession
 
@@ -1197,13 +1200,15 @@ export default function PostDetail() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem
-                      onClick={handleEditSupervisorName}
-                      disabled={sessionInfo?.isLocked}
-                    >
-                      <Pencil className="h-4 w-4 ml-2" />
-                      تعديل الاسم المفضل
-                    </DropdownMenuItem>
+                    {isCurrentUserSupervisor && (
+                      <DropdownMenuItem
+                        onClick={handleEditSupervisorName}
+                        disabled={sessionInfo?.isLocked}
+                      >
+                        <Pencil className="h-4 w-4 ml-2" />
+                        تعديل الاسم المفضل
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem
                       onClick={handleAddMeAsSupervisor}
                       disabled={sessionInfo?.isLocked}

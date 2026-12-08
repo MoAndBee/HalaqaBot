@@ -2081,11 +2081,26 @@ export const updateAdminPreferredName = mutation({
     sessionNumber: v.number(),
   },
   handler: async (ctx, args) => {
-    await requireChatAccess(ctx, args.chatId);
+    const caller = await requireChatAccess(ctx, args.chatId);
     // The name is stored on the channel's admin row, so that channel must be theirs too.
     await requireChannelAccess(ctx, args.channelId);
+    // A supervisor may only rename herself (the bot may rename anyone)
+    requireSelf(caller, args.userId);
     // Check if session is locked before any modifications
     await checkSessionLock(ctx, args.chatId, args.postId, args.sessionNumber);
+
+    // ...and only from a halaqa she supervises
+    if (caller.kind === "user") {
+      const session = await ctx.db
+        .query("sessions")
+        .withIndex("by_chat_post_session", (q) =>
+          q.eq("chatId", args.chatId).eq("postId", args.postId).eq("sessionNumber", args.sessionNumber)
+        )
+        .first();
+      if (!session || !getEffectiveSupervisorIds(session).includes(caller.userId)) {
+        throw new ConvexError("يمكن لمشرفات الحلقة فقط تعديل أسمائهن");
+      }
+    }
 
     // Only a current admin of this channel can be renamed
     const admin = await findActiveAdmin(ctx, args.channelId, args.userId);
