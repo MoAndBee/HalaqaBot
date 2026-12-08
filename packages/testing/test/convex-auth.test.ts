@@ -146,6 +146,10 @@ describe("an admin of another channel", () => {
     const outsider = await stack.convexAs(other.ownerId);
     const admin = await stack.convexAs(world.admin.id);
     const probePostId = 999_991;
+    // Only a halaqa's own supervisor may set her preferred name from it
+    await outsider.mutation(api.mutations.addSessionSupervisor, {
+      chatId: other.groupId, postId: probePostId, sessionNumber: 1, supervisorUserId: other.ownerId,
+    });
     await outsider.mutation(api.mutations.updateAdminPreferredName, {
       channelId: other.channelId, chatId: other.groupId, postId: probePostId,
       sessionNumber: 1, userId: other.ownerId, preferredName: "Private supervisor test name",
