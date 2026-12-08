@@ -1,23 +1,25 @@
 import { useState } from 'react'
-import { useMutation, useQuery } from 'convex/react'
+import { useQuery } from 'convex/react'
 import { api } from '@halakabot/db'
 import { toast } from 'sonner'
 import { UserCheck } from 'lucide-react'
 import { AdminPicker } from '~/components/AdminFilter'
 import { useSelectedChannel } from '~/contexts/TelegramAuthContext'
-import { errorText } from '@/lib/utils'
+import { AssignStudentsDialog, type AssignTarget } from '~/components/AssignStudentsDialog'
 
 /**
  * المسؤولة on a student's page: who follows up with her, changeable by
  * any admin. When she is another admin's student, a short reminder says so;
- * it doesn't stop anyone acting on her (docs/responsible-admin.md).
+ * it doesn't stop anyone acting on her. Changing it takes the admin passcode
+ * (docs/responsible-admin.md).
  */
-export function ResponsibleAdminCard({ userId }: { userId: number }) {
+export function ResponsibleAdminCard({ userId, name: studentName }: { userId: number; name: string }) {
   const { chatId } = useSelectedChannel()
   const assignment = useQuery(api.assignment.getStudentAssignment, { chatId, userId })
   const course = useQuery(api.assignment.getCourseAdmins, { chatId })
-  const assignStudents = useMutation(api.assignment.assignStudents)
-  const [saving, setSaving] = useState(false)
+  // The new choice, waiting for the admin passcode; the picker keeps showing
+  // the saved one until it is confirmed
+  const [confirming, setConfirming] = useState<AssignTarget | null>(null)
 
   // Removed from the course: nothing to assign
   if (!assignment || !course || !assignment.enrolled) return null
@@ -26,17 +28,14 @@ export function ResponsibleAdminCard({ userId }: { userId: number }) {
   const name = course.admins.find((a) => a.userId === current)?.name ?? null
   const isOthers = current !== null && current !== course.me
 
-  const change = async (adminId: number | null) => {
+  const change = (adminId: number | null) => {
     if (adminId === current) return
-    setSaving(true)
-    try {
-      await assignStudents({ chatId, userIds: [userId], adminId })
-      toast.success(adminId === null ? 'أصبحت بدون مسؤولة' : 'تم تغيير المسؤولة')
-    } catch (error) {
-      toast.error(errorText(error, 'تعذر تغيير المسؤولة'))
-    } finally {
-      setSaving(false)
-    }
+    setConfirming({
+      userIds: [userId],
+      studentName,
+      adminId,
+      adminName: course.admins.find((a) => a.userId === adminId)?.name ?? null,
+    })
   }
 
   return (
@@ -52,7 +51,16 @@ export function ResponsibleAdminCard({ userId }: { userId: number }) {
               : 'هذه الطالبة معكِ'}
         </p>
       </div>
-      <AdminPicker value={current} onChange={change} admins={course.admins} me={course.me} disabled={saving} />
+      <AdminPicker value={current} onChange={change} admins={course.admins} me={course.me} />
+      <AssignStudentsDialog
+        target={confirming}
+        chatId={chatId}
+        onClose={() => setConfirming(null)}
+        onDone={() => {
+          toast.success(confirming?.adminId === null ? 'أصبحت بدون مسؤولة' : 'تم تغيير المسؤولة')
+          setConfirming(null)
+        }}
+      />
     </div>
   )
 }

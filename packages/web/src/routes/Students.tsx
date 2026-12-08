@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'wouter'
-import { useMutation, useQuery } from 'convex/react'
+import { useQuery } from 'convex/react'
 import { api } from '@halakabot/db'
 import { toast } from 'sonner'
 import { ArrowRight, CheckSquare, Copy, Search, Square, User, UserMinus, UserPlus, X } from 'lucide-react'
@@ -16,7 +16,7 @@ import { foldArabic } from '~/lib/manual-list'
 import { useSelectedChannel } from '~/contexts/TelegramAuthContext'
 import { AdminFilterSelect, AdminPicker, AssigneeBadge, useAdminFilter } from '~/components/AdminFilter'
 import { filterByAdmin, studentCount } from '@/lib/admin-filter'
-import { errorText } from '@/lib/utils'
+import { AssignStudentsDialog, type AssignTarget } from '~/components/AssignStudentsDialog'
 
 const fold = (value: string) => foldArabic(value.toLowerCase())
 
@@ -34,8 +34,8 @@ export default function Students() {
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [assignTo, setAssignTo] = useState<number | null | undefined>(undefined)
-  const [isAssigning, setIsAssigning] = useState(false)
-  const assignStudents = useMutation(api.assignment.assignStudents)
+  // Waiting for the admin passcode
+  const [confirming, setConfirming] = useState<AssignTarget | null>(null)
 
   useEffect(() => {
     if (!selectedUserId) inputRef.current?.focus()
@@ -79,19 +79,16 @@ export default function Students() {
     setAssignTo(undefined)
   }
 
-  const assign = async () => {
+  const assign = () => {
     if (assignTo === undefined || selected.size === 0) return
-    setIsAssigning(true)
-    try {
-      const count = await assignStudents({ chatId, userIds: [...selected], adminId: assignTo })
-      const who = assignTo === null ? 'بدون مسؤولة' : `مع ${nameOf(assignTo) ?? 'المسؤولة'}`
-      toast.success(`${studentCount(count)} الآن ${who}`)
-      stopSelecting()
-    } catch (error) {
-      toast.error(errorText(error, 'تعذر التعيين'))
-    } finally {
-      setIsAssigning(false)
-    }
+    setConfirming({ userIds: [...selected], adminId: assignTo, adminName: nameOf(assignTo) })
+  }
+
+  const assigned = (count: number) => {
+    const who = confirming?.adminId == null ? 'بدون مسؤولة' : `مع ${confirming.adminName ?? 'المسؤولة'}`
+    toast.success(`${studentCount(count)} الآن ${who}`)
+    setConfirming(null)
+    stopSelecting()
   }
 
   if (selectedUserId) {
@@ -262,7 +259,7 @@ export default function Students() {
           )}
           <div className="flex-1" />
           {admins && <AdminPicker value={assignTo} onChange={setAssignTo} admins={admins} me={me} />}
-          <Button onClick={assign} disabled={selected.size === 0 || assignTo === undefined || isAssigning}>
+          <Button onClick={assign} disabled={selected.size === 0 || assignTo === undefined}>
             تعيين
           </Button>
           <Button variant="ghost" size="icon" aria-label="إلغاء التوزيع" onClick={stopSelecting}>
@@ -271,6 +268,7 @@ export default function Students() {
         </div>
       )}
 
+      <AssignStudentsDialog target={confirming} chatId={chatId} onClose={() => setConfirming(null)} onDone={assigned} />
       <AddStudentModal isOpen={isAddOpen} onClose={() => setIsAddOpen(false)} chatId={chatId} />
       <RemoveStudentModal student={toRemove} chatId={chatId} onClose={() => setToRemove(null)} />
     </div>

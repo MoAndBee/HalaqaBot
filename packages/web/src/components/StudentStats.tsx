@@ -293,7 +293,7 @@ export function StudentStats({ userId, onBack }: StudentStatsProps) {
 
       {/* Calendar Section */}
       <div className="flex-1 min-h-0 overflow-auto">
-        <ResponsibleAdminCard userId={userId} />
+        <ResponsibleAdminCard userId={userId} name={user.realName || user.telegramName} />
         <FollowUpBanner userId={userId} name={user.realName || user.telegramName} />
         <Card className="mb-6">
           <CardContent className="p-6">

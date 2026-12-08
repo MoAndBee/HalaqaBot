@@ -11,6 +11,7 @@ import type { GenericDatabaseReader } from "convex/server";
 import type { DataModel, Doc } from "./_generated/dataModel";
 import { requireChatAccess, requireStudentAccess } from "./auth";
 import { getEnrollment } from "./enrollment";
+import { ADMIN_PASSCODE } from "./mutations";
 
 type Db = GenericDatabaseReader<DataModel>;
 
@@ -106,13 +107,20 @@ export const getStudentAssignment = query({
 
 /**
  * Give these students (on this course's roster) to one admin of the course, or
- * to nobody (adminId null). Any admin of the course may (re)assign anyone.
+ * to nobody (adminId null). Guarded by the admin passcode, like the app's other
+ * administrative actions: only whoever holds it distributes students.
  */
 export const assignStudents = mutation({
-  args: { chatId: v.number(), userIds: v.array(v.number()), adminId: v.union(v.number(), v.null()) },
+  args: {
+    chatId: v.number(),
+    userIds: v.array(v.number()),
+    adminId: v.union(v.number(), v.null()),
+    passcode: v.string(),
+  },
   returns: v.number(),
   handler: async (ctx, args) => {
     const caller = await requireChatAccess(ctx, args.chatId);
+    if (args.passcode !== ADMIN_PASSCODE) throw new ConvexError("رمز الحماية غير صحيح");
     const userIds = [...new Set(args.userIds)];
     if (userIds.length === 0) throw new ConvexError("اختاري طالبة واحدة على الأقل");
     if (userIds.length > MAX_ASSIGN) throw new ConvexError("عدد الطالبات كبير جداً");

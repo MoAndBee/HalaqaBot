@@ -16,6 +16,7 @@ const FATIMA = 711;
 const HUDA = 712;
 const AMNA = 713;
 const POST = 9;
+const PASSCODE = "adminunlock311225";
 
 async function fixture() {
   const { t } = await createConvexEmulator();
@@ -68,20 +69,20 @@ describe("responsible admin", () => {
     const { sara, maryam } = await fixture();
     expect(await assignees(sara)).toEqual({ [FATIMA]: null, [HUDA]: null, [AMNA]: null });
 
-    await sara.mutation(api.assignment.assignStudents, { chatId: CHAT, userIds: [FATIMA, HUDA], adminId: SARA });
+    await sara.mutation(api.assignment.assignStudents, { passcode: PASSCODE, chatId: CHAT, userIds: [FATIMA, HUDA], adminId: SARA });
     expect(await assignees(maryam)).toEqual({ [FATIMA]: SARA, [HUDA]: SARA, [AMNA]: null });
 
     // Not a lock: Maryam takes over one of Sara's students
-    await maryam.mutation(api.assignment.assignStudents, { chatId: CHAT, userIds: [HUDA], adminId: MARYAM });
+    await maryam.mutation(api.assignment.assignStudents, { passcode: PASSCODE, chatId: CHAT, userIds: [HUDA], adminId: MARYAM });
     expect(await assignees(sara)).toEqual({ [FATIMA]: SARA, [HUDA]: MARYAM, [AMNA]: null });
 
-    await sara.mutation(api.assignment.assignStudents, { chatId: CHAT, userIds: [FATIMA], adminId: null });
+    await sara.mutation(api.assignment.assignStudents, { passcode: PASSCODE, chatId: CHAT, userIds: [FATIMA], adminId: null });
     expect((await assignees(sara))[FATIMA]).toBeNull();
   });
 
   test("the attendance roster and her page carry the same assignment", async () => {
     const { sara } = await fixture();
-    await sara.mutation(api.assignment.assignStudents, { chatId: CHAT, userIds: [AMNA], adminId: MARYAM });
+    await sara.mutation(api.assignment.assignStudents, { passcode: PASSCODE, chatId: CHAT, userIds: [AMNA], adminId: MARYAM });
     const data = await sara.query(api.attendance.getCourseAttendance, {
       chatId: CHAT,
       fromDay: new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10),
@@ -97,13 +98,13 @@ describe("responsible admin", () => {
   test("only to an admin of this course, and only students on its roster", async () => {
     const { sara, outsider, t } = await fixture();
     await expect(
-      sara.mutation(api.assignment.assignStudents, { chatId: CHAT, userIds: [FATIMA], adminId: OUTSIDER }),
+      sara.mutation(api.assignment.assignStudents, { passcode: PASSCODE, chatId: CHAT, userIds: [FATIMA], adminId: OUTSIDER }),
     ).rejects.toThrow("يمكن التعيين لإداريات الدورة فقط");
     await expect(
-      sara.mutation(api.assignment.assignStudents, { chatId: CHAT, userIds: [FATIMA], adminId: BOT }),
+      sara.mutation(api.assignment.assignStudents, { passcode: PASSCODE, chatId: CHAT, userIds: [FATIMA], adminId: BOT }),
     ).rejects.toThrow("يمكن التعيين لإداريات الدورة فقط");
     await expect(
-      outsider.mutation(api.assignment.assignStudents, { chatId: CHAT, userIds: [FATIMA], adminId: OUTSIDER }),
+      outsider.mutation(api.assignment.assignStudents, { passcode: PASSCODE, chatId: CHAT, userIds: [FATIMA], adminId: OUTSIDER }),
     ).rejects.toThrow("غير مصرح");
     await t.run(async (ctx) => {
       const row = await ctx.db
@@ -113,15 +114,23 @@ describe("responsible admin", () => {
       await ctx.db.patch(row!._id, { removedAt: 5 });
     });
     await expect(
-      sara.mutation(api.assignment.assignStudents, { chatId: CHAT, userIds: [FATIMA, HUDA], adminId: SARA }),
+      sara.mutation(api.assignment.assignStudents, { passcode: PASSCODE, chatId: CHAT, userIds: [FATIMA, HUDA], adminId: SARA }),
     ).rejects.toThrow("بعض الطالبات لسن في قائمة هذه الدورة");
     // All or nothing
     expect((await assignees(sara))[FATIMA]).toBeNull();
   });
 
+  test("needs the admin passcode", async () => {
+    const { sara } = await fixture();
+    await expect(
+      sara.mutation(api.assignment.assignStudents, { chatId: CHAT, userIds: [FATIMA], adminId: SARA, passcode: "wrong" }),
+    ).rejects.toThrow("رمز الحماية غير صحيح");
+    expect((await assignees(sara))[FATIMA]).toBeNull();
+  });
+
   test("a removed admin's students count as unassigned until reassigned", async () => {
     const { sara, t } = await fixture();
-    await sara.mutation(api.assignment.assignStudents, { chatId: CHAT, userIds: [FATIMA], adminId: MARYAM });
+    await sara.mutation(api.assignment.assignStudents, { passcode: PASSCODE, chatId: CHAT, userIds: [FATIMA], adminId: MARYAM });
     await t.run(async (ctx) => {
       const row = await ctx.db
         .query("channelAdmins")

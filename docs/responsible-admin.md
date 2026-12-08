@@ -23,7 +23,11 @@ can cover for each other, and so a wrong assignment never hides a student.
   keeps its row with `isBot` set and it is left out of these options.
   When an admin is removed in Telegram, her students show as غير موزعة until
   someone reassigns them; her old assignment is kept in the row but ignored.
-- Any admin of the course may assign or reassign any student on its roster.
+- Assigning or reassigning takes the admin passcode, like the app's other
+  administrative actions (adding or removing a student, deleting a halaqa):
+  any admin may see and filter, but only whoever holds the passcode
+  distributes students. Both places ask for it in the same dialog
+  (`AssignStudentsDialog`), and the server checks it.
   `assignStudents` is all-or-nothing: one student who isn't on the roster fails
   the whole call.
 
@@ -33,8 +37,9 @@ can cover for each other, and so a wrong assignment never hides a student.
   admin, each with its count. Each card shows «مع فلانة», «معي» or «غير
   موزعة». Search ignores the filter and covers the whole course.
   **توزيع الطالبات** turns on selection: tap students (or تحديد المعروضات),
-  choose an admin or بدون مسؤولة, then تعيين.
-- **Her page:** the المسؤولة card, to change her admin. If she belongs
+  choose an admin or بدون مسؤولة, then تعيين and the passcode.
+- **Her page:** the المسؤولة card, to change her admin (with the passcode;
+  cancelling keeps the saved one). If she belongs
   to another admin it says so («هذه الطالبة مع فلانة، ويمكنكِ متابعتها
   أيضاً»).
 - **سجل الحضور:** the same filter at the top of both tabs. In متابعة الغياب,
