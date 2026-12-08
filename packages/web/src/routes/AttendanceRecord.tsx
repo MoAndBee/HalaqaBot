@@ -187,10 +187,10 @@ function StudentLink({ student, onOpen }: { student: DayStudent; onOpen: (userId
     <button
       type="button"
       onClick={() => onOpen(student.userId)}
-      className="flex-1 min-w-0 flex items-center gap-1 text-right hover:underline"
+      className="flex-1 min-w-0 flex items-start gap-1 text-right hover:underline"
     >
-      <span className="truncate font-medium">{student.name}</span>
-      <ChevronLeft className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+      <span className="min-w-0 break-words font-medium">{student.name}</span>
+      <ChevronLeft className="h-4 w-4 mt-1 text-muted-foreground flex-shrink-0" />
     </button>
   )
 }
@@ -340,8 +340,8 @@ function DayDetail({
               <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {students.map((s) => (
                   <li key={s.userId} className={`flex flex-col gap-1 rounded-lg border p-2 ${box}`}>
-                    <span className="flex items-center gap-2 min-w-0">
-                      <Icon className={`h-4 w-4 flex-shrink-0 ${color}`} />
+                    <span className="flex items-start gap-2 min-w-0">
+                      <Icon className={`h-4 w-4 mt-1 flex-shrink-0 ${color}`} />
                       <StudentLink student={s} onOpen={onOpenStudent} />
                     </span>
                     {'performedAt' in s && (
