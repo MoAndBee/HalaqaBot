@@ -24,7 +24,7 @@ export interface AssignTarget {
 }
 
 /**
- * Confirm giving students to an المسؤولة (or to nobody) with the admin
+ * Confirm giving students to a مسؤولة الشؤون (or to nobody) with the admin
  * passcode, like the app's other administrative actions. Calls onDone with how
  * many were assigned.
  */
@@ -78,12 +78,12 @@ export function AssignStudentsDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <UserCheck className="h-5 w-5" />
-            {target?.adminId === null ? 'إزالة المسؤولة' : 'تعيين المسؤولة'}
+            {target?.adminId === null ? 'إزالة مسؤولة الشؤون' : 'تعيين مسؤولة الشؤون'}
           </DialogTitle>
           <DialogDescription>
             {target?.adminId === null ? (
               <>
-                تصبح <span className="font-semibold text-foreground">{who}</span> بدون مسؤولة.
+                تصبح <span className="font-semibold text-foreground">{who}</span> بدون مسؤولة شؤون.
               </>
             ) : (
               <>

@@ -14,7 +14,7 @@ import {
   type CourseAdmin,
 } from '@/lib/admin-filter'
 
-// المسؤولة in the UI: the «عرض» filter, the «مع فلانة» badge and the
+// مسؤولة الشؤون in the UI: the «عرض» filter, the «مع فلانة» badge and the
 // picker used to assign. See docs/responsible-admin.md.
 
 const NONE = 'none'
@@ -106,7 +106,7 @@ export function AdminPicker({
   onChange,
   admins,
   me,
-  placeholder = 'اختاري المسؤولة',
+  placeholder = 'اختاري مسؤولة الشؤون',
   disabled,
 }: {
   value: number | null | undefined
@@ -123,7 +123,7 @@ export function AdminPicker({
       onValueChange={(v) => onChange(v === NONE ? null : Number(v))}
       disabled={disabled}
     >
-      <SelectTrigger className="min-w-[10rem]" aria-label="المسؤولة">
+      <SelectTrigger className="min-w-[10rem]" aria-label="مسؤولة الشؤون">
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
@@ -134,7 +134,7 @@ export function AdminPicker({
           </SelectItem>
         ))}
         <SelectSeparator />
-        <SelectItem value={NONE}>بدون مسؤولة</SelectItem>
+        <SelectItem value={NONE}>بدون مسؤولة شؤون</SelectItem>
       </SelectContent>
     </Select>
   )

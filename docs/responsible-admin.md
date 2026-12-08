@@ -1,4 +1,4 @@
-# المسؤولة: each student's responsible admin
+# مسؤولة الشؤون: each student's responsible admin
 
 Each student on a course's roster can have one admin who follows up with her
 (`channelStudents.assignedAdminId`). The backend is
@@ -37,8 +37,8 @@ can cover for each other, and so a wrong assignment never hides a student.
   admin, each with its count. Each card shows «مع فلانة», «معي» or «غير
   موزعة». Search ignores the filter and covers the whole course.
   **توزيع الطالبات** turns on selection: tap students (or تحديد المعروضات),
-  choose an admin or بدون مسؤولة, then تعيين and the passcode.
-- **Her page:** the المسؤولة card, to change her admin (with the passcode;
+  choose an admin or بدون مسؤولة شؤون, then تعيين and the passcode.
+- **Her page:** the مسؤولة الشؤون card, to change her admin (with the passcode;
   cancelling keeps the saved one). If she belongs
   to another admin it says so («هذه الطالبة مع فلانة، ويمكنكِ متابعتها
   أيضاً»).

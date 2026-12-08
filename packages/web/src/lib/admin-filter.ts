@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-// المسؤولة: filter الطالبات and سجل الحضور by the admin who follows up
+// مسؤولة الشؤون: filter الطالبات and سجل الحضور by the admin who follows up
 // with each student. A filter, not a lock: every option is open to every
 // admin. See docs/responsible-admin.md.
 
@@ -65,7 +65,7 @@ export function adminFilterLabel(filter: AdminFilter, admins: CourseAdmin[]): st
   if (filter === 'mine') return 'طالباتي'
   if (filter === 'all') return 'الكل'
   if (filter === 'unassigned') return 'غير موزعة'
-  return admins.find((a) => a.userId === filter)?.name ?? 'مسؤولة'
+  return admins.find((a) => a.userId === filter)?.name ?? 'مسؤولة الشؤون'
 }
 
 /** "طالبة واحدة", "طالبتان", "٣ طالبات", "١١ طالبة": Arabic number agreement */

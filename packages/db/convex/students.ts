@@ -26,7 +26,7 @@ const rosterEntry = v.object({
   // Set when another student on this roster has the same name (spelling
   // variants folded): likely one person with two accounts. Shared by the pair.
   duplicateKey: v.union(v.string(), v.null()),
-  // المسؤولة: a current admin of the course, else null (غير موزعة)
+  // مسؤولة الشؤون: a current admin of the course, else null (غير موزعة)
   assignedAdminId: v.union(v.number(), v.null()),
 });
 

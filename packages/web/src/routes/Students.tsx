@@ -85,7 +85,7 @@ export default function Students() {
   }
 
   const assigned = (count: number) => {
-    const who = confirming?.adminId == null ? 'بدون مسؤولة' : `مع ${confirming.adminName ?? 'المسؤولة'}`
+    const who = confirming?.adminId == null ? 'بدون مسؤولة شؤون' : `مع ${confirming.adminName ?? 'مسؤولة الشؤون'}`
     toast.success(`${studentCount(count)} الآن ${who}`)
     setConfirming(null)
     stopSelecting()
@@ -158,7 +158,7 @@ export default function Students() {
         {query
           ? 'البحث في كل طالبات الدورة'
           : selecting
-            ? 'اضغطي على الطالبات لتحديدهن، ثم اختاري المسؤولة في الأسفل'
+            ? 'اضغطي على الطالبات لتحديدهن، ثم اختاري مسؤولة الشؤون في الأسفل'
             : null}
       </p>
 

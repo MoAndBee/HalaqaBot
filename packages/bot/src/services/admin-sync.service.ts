@@ -37,7 +37,7 @@ export class AdminSyncService {
           firstName: member.user.first_name,
           lastName: member.user.last_name,
           username: member.user.username,
-          // The bot itself is listed too; kept, but not offered as المسؤولة
+          // The bot itself is listed too; kept, but not offered as مسؤولة الشؤون
           ...(member.user.is_bot ? { isBot: true } : {}),
         }));
 

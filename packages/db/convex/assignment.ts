@@ -1,5 +1,5 @@
 /**
- * المسؤولة: each student on a course's roster can have one admin who
+ * مسؤولة الشؤون: each student on a course's roster can have one admin who
  * follows up with her (channelStudents.assignedAdminId). The web app uses it to
  * filter الطالبات and سجل الحضور to "my students". It is a filter, not a lock:
  * every admin of the course still sees and acts on every student, so admins

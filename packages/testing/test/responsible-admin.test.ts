@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { api } from "../../db/convex/_generated/api";
 import { createConvexEmulator } from "../src/convex-emulator";
 
-// المسؤولة (docs/responsible-admin.md)
+// مسؤولة الشؤون (docs/responsible-admin.md)
 
 const CHANNEL = -100701;
 const CHAT = -100801;

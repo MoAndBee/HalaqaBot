@@ -8,7 +8,7 @@ import { useSelectedChannel } from '~/contexts/TelegramAuthContext'
 import { AssignStudentsDialog, type AssignTarget } from '~/components/AssignStudentsDialog'
 
 /**
- * المسؤولة on a student's page: who follows up with her, changeable by
+ * مسؤولة الشؤون on a student's page: who follows up with her, changeable by
  * any admin. When she is another admin's student, a short reminder says so;
  * it doesn't stop anyone acting on her. Changing it takes the admin passcode
  * (docs/responsible-admin.md).
@@ -42,10 +42,10 @@ export function ResponsibleAdminCard({ userId, name: studentName }: { userId: nu
     <div className="mb-6 rounded-lg border p-4 flex flex-wrap items-center gap-3">
       <UserCheck className="h-5 w-5 text-primary flex-shrink-0" />
       <div className="flex-1 min-w-0">
-        <p className="font-bold">المسؤولة</p>
+        <p className="font-bold">مسؤولة الشؤون</p>
         <p className="text-sm text-muted-foreground">
           {current === null
-            ? 'لم تُحدد لها مسؤولة بعد'
+            ? 'لم تُحدد لها مسؤولة شؤون بعد'
             : isOthers
               ? `هذه الطالبة مع ${name}، ويمكنكِ متابعتها أيضاً`
               : 'هذه الطالبة معكِ'}
@@ -57,7 +57,7 @@ export function ResponsibleAdminCard({ userId, name: studentName }: { userId: nu
         chatId={chatId}
         onClose={() => setConfirming(null)}
         onDone={() => {
-          toast.success(confirming?.adminId === null ? 'أصبحت بدون مسؤولة' : 'تم تغيير المسؤولة')
+          toast.success(confirming?.adminId === null ? 'أصبحت بدون مسؤولة شؤون' : 'تم تغيير مسؤولة الشؤون')
           setConfirming(null)
         }}
       />
