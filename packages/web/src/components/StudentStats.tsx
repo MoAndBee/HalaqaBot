@@ -11,6 +11,7 @@ import { Loader } from '~/components/Loader'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
 import { FollowUpBanner, StudentNotes } from '~/components/StudentNotes'
+import { ResponsibleAdminCard } from '~/components/ResponsibleAdmin'
 import {
   SESSION_TYPES,
   SESSION_TYPE_ABBREVIATIONS,
@@ -292,6 +293,7 @@ export function StudentStats({ userId, onBack }: StudentStatsProps) {
 
       {/* Calendar Section */}
       <div className="flex-1 min-h-0 overflow-auto">
+        <ResponsibleAdminCard userId={userId} name={user.realName || user.telegramName} />
         <FollowUpBanner userId={userId} name={user.realName || user.telegramName} />
         <Card className="mb-6">
           <CardContent className="p-6">

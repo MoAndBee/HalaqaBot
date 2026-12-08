@@ -128,7 +128,10 @@ export async function requireSupervisorCandidate(
     .withIndex("by_channel", (q) => q.eq("channelId", chatId))
     .collect();
   for (const channel of [...byChat, ...byChannel]) {
-    if (channel.isActive && (await findActiveAdmin(ctx, channel.channelId, userId))) return;
+    if (!channel.isActive) continue;
+    const admin = await findActiveAdmin(ctx, channel.channelId, userId);
+    // A bot is listed as a channel admin (channelAdmins.isBot), not a person
+    if (admin && !admin.isBot) return;
   }
   throw new ConvexError("يمكن إضافة المشرفات من إداريات القناة فقط");
 }

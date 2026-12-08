@@ -1954,6 +1954,7 @@ export const syncChannelAdmins = mutation({
         firstName: v.optional(v.string()),
         lastName: v.optional(v.string()),
         username: v.optional(v.string()),
+        isBot: v.optional(v.boolean()),
       })
     ),
   },
@@ -1995,6 +1996,7 @@ export const syncChannelAdmins = mutation({
           firstName: admin.firstName,
           lastName: admin.lastName,
           username: admin.username,
+          isBot: admin.isBot,
           removedAt: undefined, // an admin again: restore her access
           updatedAt: now,
         });
@@ -2007,6 +2009,7 @@ export const syncChannelAdmins = mutation({
           firstName: admin.firstName,
           lastName: admin.lastName,
           username: admin.username,
+          isBot: admin.isBot,
           updatedAt: now,
         });
         console.log(`Added admin ${admin.userId} to channel ${args.channelId}`);

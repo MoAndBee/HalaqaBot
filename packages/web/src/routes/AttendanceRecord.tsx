@@ -11,6 +11,8 @@ import { Loader } from '~/components/Loader'
 import { StudentStats } from '~/components/StudentStats'
 import { FollowUpDialog, type FollowUpMode } from '~/components/FollowUpDialog'
 import { useSelectedChannel } from '~/contexts/TelegramAuthContext'
+import { AdminFilterSelect, AssigneeBadge, useAdminFilter } from '~/components/AdminFilter'
+import { filterByAdmin } from '@/lib/admin-filter'
 import { addDays, formatDay, formatFullDay, formatMoment, todayKey, type DayKey } from '@/lib/days'
 import {
   FOLLOW_UP_DAYS,
@@ -73,8 +75,9 @@ function FollowUpTab({ onOpenStudent }: { onOpenStudent: (userId: number) => voi
     fromDay: addDays(today, -FOLLOW_UP_DAYS),
   })
   const [dialog, setDialog] = useState<{ userId: number; name: string; mode: FollowUpMode } | null>(null)
+  const { filter, setFilter, me, admins, nameOf } = useAdminFilter(chatId, data?.roster)
 
-  if (data === undefined) {
+  if (data === undefined || filter === undefined || admins === undefined) {
     return (
       <div className="flex justify-center py-12">
         <Loader />
@@ -82,12 +85,23 @@ function FollowUpTab({ onOpenStudent }: { onOpenStudent: (userId: number) => voi
     )
   }
 
-  const { window, absent, waiting } = computeFollowUpList(data, today)
+  const { window, absent, waiting } = computeFollowUpList(
+    { ...data, roster: filterByAdmin(data.roster, filter, me) },
+    today
+  )
   const windowText = `${shortDay(window[0])} – ${shortDay(window[window.length - 1])}`
+  // «مع فلانة» on students who aren't the viewer's own
+  const assigneeOf = new Map(data.roster.map((s) => [s.userId, s.assignedAdminId ?? null]))
+  const assigneeBadge = (userId: number) => {
+    const adminId = assigneeOf.get(userId) ?? null
+    if (me !== null && adminId === me) return null
+    return <AssigneeBadge adminId={adminId} me={me} name={nameOf(adminId)} />
+  }
 
   return (
     <div className="space-y-6">
       <FollowUpDialog target={dialog} onClose={() => setDialog(null)} />
+      <AdminFilterSelect filter={filter} onChange={setFilter} admins={admins} me={me} students={data.roster} />
 
       <Card>
         <CardContent className="p-6">
@@ -107,6 +121,7 @@ function FollowUpTab({ onOpenStudent }: { onOpenStudent: (userId: number) => voi
                   className="flex items-center gap-2 rounded-lg border p-2 bg-red-500/5 border-red-500/20"
                 >
                   <StudentLink student={s} onOpen={onOpenStudent} />
+                  {assigneeBadge(s.userId)}
                   <Button
                     size="sm"
                     variant="outline"
@@ -136,6 +151,7 @@ function FollowUpTab({ onOpenStudent }: { onOpenStudent: (userId: number) => voi
                 <li key={s.userId} className="rounded-lg border p-2 bg-orange-500/5 border-orange-500/30">
                   <div className="flex items-center gap-2">
                     <StudentLink student={s} onOpen={onOpenStudent} />
+                    {assigneeBadge(s.userId)}
                     <Button
                       size="sm"
                       variant="outline"
@@ -188,8 +204,9 @@ function DailyTab({ onOpenStudent }: { onOpenStudent: (userId: number) => void }
   const [selected, setSelected] = useState<DayKey | null>(null)
   const fromDay = addDays(today, -(dayCount - 1))
   const data = useQuery(api.attendance.getCourseAttendance, { chatId, fromDay })
+  const { filter, setFilter, me, admins } = useAdminFilter(chatId, data?.roster)
 
-  if (data === undefined) {
+  if (data === undefined || filter === undefined || admins === undefined) {
     return (
       <div className="flex justify-center py-12">
         <Loader />
@@ -199,15 +216,24 @@ function DailyTab({ onOpenStudent }: { onOpenStudent: (userId: number) => void }
 
   const days: DayKey[] = []
   for (let i = 0; i < dayCount; i++) days.push(addDays(today, -i))
-  const attendance = computeDailyAttendance(data, days)
+  const attendance = computeDailyAttendance({ ...data, roster: filterByAdmin(data.roster, filter, me) }, days)
+  const filterSelect = (
+    <AdminFilterSelect filter={filter} onChange={setFilter} admins={admins} me={me} students={data.roster} />
+  )
   const selectedDay = selected ? attendance.find((d) => d.day === selected) : undefined
 
   if (selectedDay) {
-    return <DayDetail day={selectedDay} isToday={selectedDay.day === today} onBack={() => setSelected(null)} onOpenStudent={onOpenStudent} />
+    return (
+      <div className="space-y-4">
+        {filterSelect}
+        <DayDetail day={selectedDay} isToday={selectedDay.day === today} onBack={() => setSelected(null)} onOpenStudent={onOpenStudent} />
+      </div>
+    )
   }
 
   return (
     <div className="space-y-4">
+      {filterSelect}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {attendance.map((day) => (
           <Card
