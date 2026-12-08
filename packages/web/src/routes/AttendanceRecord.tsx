@@ -118,17 +118,19 @@ function FollowUpTab({ onOpenStudent }: { onOpenStudent: (userId: number) => voi
               {absent.map((s) => (
                 <li
                   key={s.userId}
-                  className="flex items-center gap-2 rounded-lg border p-2 bg-red-500/5 border-red-500/20"
+                  className="flex flex-wrap items-center gap-2 rounded-lg border p-2 bg-red-500/5 border-red-500/20"
                 >
-                  <StudentLink student={s} onOpen={onOpenStudent} />
-                  {assigneeBadge(s.userId)}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setDialog({ userId: s.userId, name: s.name, mode: 'contact' })}
-                  >
-                    تم التواصل
-                  </Button>
+                  <StudentLink student={s} onOpen={onOpenStudent} wrapActions />
+                  <div className="flex items-center gap-2 ms-auto">
+                    {assigneeBadge(s.userId)}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setDialog({ userId: s.userId, name: s.name, mode: 'contact' })}
+                    >
+                      تم التواصل
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -149,16 +151,18 @@ function FollowUpTab({ onOpenStudent }: { onOpenStudent: (userId: number) => voi
             <ul className="space-y-2">
               {waiting.map((s) => (
                 <li key={s.userId} className="rounded-lg border p-2 bg-orange-500/5 border-orange-500/30">
-                  <div className="flex items-center gap-2">
-                    <StudentLink student={s} onOpen={onOpenStudent} />
-                    {assigneeBadge(s.userId)}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setDialog({ userId: s.userId, name: s.name, mode: 'reply' })}
-                    >
-                      تم الرد
-                    </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StudentLink student={s} onOpen={onOpenStudent} wrapActions />
+                    <div className="flex items-center gap-2 ms-auto">
+                      {assigneeBadge(s.userId)}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setDialog({ userId: s.userId, name: s.name, mode: 'reply' })}
+                      >
+                        تم الرد
+                      </Button>
+                    </div>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1 pr-1">
                     تم التواصل {formatMoment(s.followUpSince!)}
@@ -182,12 +186,22 @@ function FollowUpTab({ onOpenStudent }: { onOpenStudent: (userId: number) => voi
   )
 }
 
-function StudentLink({ student, onOpen }: { student: DayStudent; onOpen: (userId: number) => void }) {
+// wrapActions: in a flex-wrap row, a name too long to sit beside the row's
+// actions takes its own line and pushes them below, instead of being squeezed.
+function StudentLink({
+  student,
+  onOpen,
+  wrapActions = false,
+}: {
+  student: DayStudent
+  onOpen: (userId: number) => void
+  wrapActions?: boolean
+}) {
   return (
     <button
       type="button"
       onClick={() => onOpen(student.userId)}
-      className="flex-1 min-w-0 flex items-start gap-1 text-right hover:underline"
+      className={`${wrapActions ? 'grow basis-auto max-w-full' : 'flex-1'} min-w-0 flex items-start gap-1 text-right hover:underline`}
     >
       <span className="min-w-0 break-words font-medium">{student.name}</span>
       <ChevronLeft className="h-4 w-4 mt-1 text-muted-foreground flex-shrink-0" />
