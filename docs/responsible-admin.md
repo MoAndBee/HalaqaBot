@@ -34,7 +34,8 @@ can cover for each other, and so a wrong assignment never hides a student.
 ## Where it shows
 
 - **الطالبات:** a «عرض» filter: طالباتي, الكل, غير موزعة, then each other
-  admin, each with its count. Each card shows «مع فلانة», «معي» or «غير
+  admin who has students, each with its count (admins with none are left out
+  of the filter but still offered when assigning). Each card shows «مع فلانة», «معي» or «غير
   موزعة». Search ignores the filter and covers the whole course.
   **توزيع الطالبات** turns on selection: tap students (or تحديد المعروضات),
   choose an admin or بدون مسؤولة شؤون, then تعيين and the passcode.
