@@ -4,6 +4,7 @@ import { UserCheck, Users } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
+  adminsWithStudents,
   decodeAdminFilter,
   encodeAdminFilter,
   filterByAdmin,
@@ -49,7 +50,7 @@ export function AdminFilterSelect({
   students: Assignable[]
 }) {
   const count = (f: AdminFilter) => filterByAdmin(students, f, me).length.toLocaleString('ar-EG')
-  const others = admins.filter((a) => a.userId !== me)
+  const others = adminsWithStudents(admins, students).filter((a) => a.userId !== me)
   return (
     <div className="flex items-center gap-2">
       <Users className="h-4 w-4 text-muted-foreground shrink-0" />

@@ -26,8 +26,17 @@ export function defaultAdminFilter(students: Assignable[], me: number | null): A
 }
 
 /**
- * A stored choice that no longer applies (an admin who left the course) falls
- * back to the default.
+ * The admins the «عرض» filter offers by name: only those who have at least one
+ * student, so a long list of admins doesn't bury the ones that matter.
+ */
+export function adminsWithStudents(admins: CourseAdmin[], students: Assignable[]): CourseAdmin[] {
+  const assigned = new Set(students.map((s) => s.assignedAdminId ?? null))
+  return admins.filter((a) => assigned.has(a.userId))
+}
+
+/**
+ * A stored choice that no longer applies (an admin who left the course, or who
+ * no longer has any students) falls back to the default.
  */
 export function resolveAdminFilter(
   stored: AdminFilter | null,
@@ -36,7 +45,7 @@ export function resolveAdminFilter(
   admins: CourseAdmin[],
 ): AdminFilter {
   if (stored === null) return defaultAdminFilter(students, me)
-  if (typeof stored === 'number' && !admins.some((a) => a.userId === stored)) {
+  if (typeof stored === 'number' && !adminsWithStudents(admins, students).some((a) => a.userId === stored)) {
     return defaultAdminFilter(students, me)
   }
   if (stored === 'mine' && me === null) return 'all'

@@ -3,6 +3,7 @@ import {
   decodeAdminFilter,
   defaultAdminFilter,
   encodeAdminFilter,
+  adminsWithStudents,
   filterByAdmin,
   resolveAdminFilter,
   studentCount,
@@ -10,9 +11,11 @@ import {
 
 const SARA = 1
 const MARYAM = 2
+const HIND = 3
 const admins = [
   { userId: SARA, name: 'سارة' },
   { userId: MARYAM, name: 'مريم' },
+  { userId: HIND, name: 'هند' },
 ]
 const students = [
   { userId: 10, assignedAdminId: SARA },
@@ -37,7 +40,14 @@ describe('admin filter', () => {
     expect(defaultAdminFilter(students, null)).toBe('all')
   })
 
-  test('a stored choice wins, unless its admin left the course', () => {
+  test('the filter names only admins who have students', () => {
+    expect(ids(adminsWithStudents(admins, students))).toEqual([SARA, MARYAM])
+    expect(adminsWithStudents(admins, [])).toEqual([])
+  })
+
+  test('a stored choice wins, unless its admin left the course or has no students', () => {
+    expect(resolveAdminFilter(HIND, students, SARA, admins)).toBe('mine')
+    expect(resolveAdminFilter(HIND, students, 99, admins)).toBe('all')
     expect(resolveAdminFilter('unassigned', students, SARA, admins)).toBe('unassigned')
     expect(resolveAdminFilter(MARYAM, students, SARA, admins)).toBe(MARYAM)
     expect(resolveAdminFilter(77, students, SARA, admins)).toBe('mine')
