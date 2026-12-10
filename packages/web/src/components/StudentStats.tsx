@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Textarea } from '@/components/ui/textarea'
 import { FollowUpBanner, StudentNotes } from '~/components/StudentNotes'
 import { ResponsibleAdminCard } from '~/components/ResponsibleAdmin'
+import { AbsenceSummary } from '~/components/AbsenceSummary'
 import {
   SESSION_TYPES,
   SESSION_TYPE_ABBREVIATIONS,
@@ -227,19 +228,6 @@ export function StudentStats({ userId, onBack }: StudentStatsProps) {
     setExcuseReason('')
     setSelectedDay(key)
   }
-  const percent = (fraction: number) =>
-    `${Math.round(fraction * 100).toLocaleString('ar-EG')}٪`
-  // The month split three ways. Rounded so the parts add up to the big
-  // numbers: on time + تعويض = نسبة الحضور, and that + غياب = 100٪
-  const split =
-    absence && absence.rate !== null
-      ? (() => {
-          const absent = Math.round(absence.rate * 100)
-          const compensated = Math.round((absence.compensatedDays / absence.required) * 100)
-          return { onTime: 100 - absent - compensated, compensated, absent }
-        })()
-      : null
-  const pct = (n: number) => `${n.toLocaleString('ar-EG')}٪`
   // Arabic day names (starting from Saturday)
   const dayNames = ['سبت', 'أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة']
   // "خميس ٥": the card already names the month. An exam's days can fall in
@@ -517,106 +505,12 @@ export function StudentStats({ userId, onBack }: StudentStatsProps) {
         </Dialog>
 
         {/* Absence rate for the month shown above. Rules: lib/absence.ts */}
-        <Card>
-          <CardContent className="p-6">
-            <h2 className="text-2xl font-bold text-foreground mb-1">📊 نسبة الغياب</h2>
-            <p className="text-sm text-muted-foreground mb-4">{monthName}</p>
-            {absence === null ? (
-              <div className="flex justify-center py-6">
-                <Loader />
-              </div>
-            ) : absence.rate === null ? (
-              <p className="text-center py-6 text-muted-foreground">لا توجد أيام محسوبة في هذا الشهر</p>
-            ) : (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-lg border p-4 text-center">
-                    <div className="text-3xl font-black text-destructive">{pct(split!.absent)}</div>
-                    <div className="text-sm text-muted-foreground">نسبة الغياب</div>
-                  </div>
-                  <div className="rounded-lg border p-4 text-center">
-                    <div className="text-3xl font-black text-green-600">{pct(split!.onTime + split!.compensated)}</div>
-                    <div className="text-sm text-muted-foreground">نسبة الحضور</div>
-                  </div>
-                </div>
-                {/* في الوقت + تعويض + غياب = 100٪ */}
-                <div>
-                  <div
-                    className="flex h-3 w-full overflow-hidden rounded-full bg-muted"
-                    role="img"
-                    aria-label={`في الوقت ${pct(split!.onTime)}، تعويض ${pct(split!.compensated)}، غياب ${pct(split!.absent)}`}
-                  >
-                    <div className="bg-green-600" style={{ width: `${split!.onTime}%` }} />
-                    <div className="bg-yellow-500" style={{ width: `${split!.compensated}%` }} />
-                    <div className="bg-destructive/70" style={{ width: `${split!.absent}%` }} />
-                  </div>
-                  <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs">
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full bg-green-600" />
-                      في الوقت {pct(split!.onTime)}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full bg-yellow-500" />
-                      تعويض {pct(split!.compensated)}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full bg-destructive/70" />
-                      غياب {pct(split!.absent)}
-                    </span>
-                  </div>
-                </div>
-                <p className="text-center font-medium">
-                  غابت {absence.absent.toLocaleString('ar-EG')} من {absence.required.toLocaleString('ar-EG')}
-                </p>
-                {absence.compensationRate !== null && (
-                  <p className="text-center text-sm">
-                    <span className="font-bold text-yellow-600">{percent(absence.compensationRate)}</span>{' '}
-                    من حضورها كان بالتعويض ({absence.compensatedDays.toLocaleString('ar-EG')} من{' '}
-                    {absence.present.toLocaleString('ar-EG')})
-                  </p>
-                )}
-                {absence.excusedDays.length > 0 && (
-                  <div>
-                    <h3 className="font-bold mb-2">
-                      غياب بعذر ({absence.excusedDays.length.toLocaleString('ar-EG')})
-                    </h3>
-                    <ul className="flex flex-wrap gap-1.5 text-sm">
-                      {absence.excusedDays.map((d) => (
-                        <li key={d} className="rounded-md px-2 leading-7 text-white font-medium bg-sky-600">
-                          {chipDate(d)}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {missedUnits.length > 0 && (
-                  <div>
-                    <h3 className="font-bold mb-2">الغياب</h3>
-                    <ul className="flex flex-wrap gap-1.5 text-sm">
-                      {missedUnits.map((u) =>
-                        u.kind === 'exam' ? (
-                          <li
-                            key={u.days.join(',')}
-                            className={`rounded-md px-2 leading-7 text-white font-medium ${SESSION_TYPE_COLORS['اختبار']}`}
-                          >
-                            {u.name ?? 'اختبار'}: {u.days.map(chipDate).join(' أو ')}
-                          </li>
-                        ) : (
-                          <li key={u.days[0]} className="rounded-md border bg-muted/40 px-2 leading-7">
-                            {chipDate(u.days[0])}
-                          </li>
-                        )
-                      )}
-                    </ul>
-                  </div>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  كل يوم قبل اليوم يُحسب، ويوم المشاركة هو يوم منشور الحلقة. يحضر اليوم بتسميع أو اختبار أو تعويض عنه، والغياب بعذر لا يُحسب. الاختبار يُحسب مرة واحدة ولو امتد عدة أيام، ويكفي أن تختبر في أحد أيامه، ولا يُحسب إلا بعد انتهاء آخر أيامه. نسبة التعويض: الأيام التي حضرتها بالتعويض فقط مقسومة على كل ما حضرته، والاختبار الذي اختبرته يُحسب حضورًا في الوقت.
-                </p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <AbsenceSummary
+          absence={absence}
+          missedUnits={missedUnits}
+          monthName={monthName}
+          chipDate={chipDate}
+        />
 
         <div className="mt-6">
           <StudentNotes userId={userId} />

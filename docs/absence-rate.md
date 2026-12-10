@@ -28,14 +28,16 @@ exam.
   - Any day with an اختبار in the course that no admin marked is a **one-day
     exam**.
 
-نسبة الغياب = missed units ÷ counted units. The card also shows نسبة الحضور,
-"غابت X من Y" and the list of missed days and exams.
+نسبة الغياب = missed units ÷ counted units.
 
-نسبة التعويض = days she attended **only** through a تعويض ÷ units she
-attended. It is the share of her attendance that she made up later, shown as
-"X٪ من حضورها كان بالتعويض". Under the two big numbers, a bar splits the month
-into في الوقت, تعويض and غياب, each a share of all counted units, so the three
-add up to 100%.
+The card on the student page shows الأيام المحسوبة (counted units), then a bar
+and three tiles that split them into في الوقت, تعويض and غياب. Each tile gives
+a count and its share of the counted units, so the counts add up to الأيام
+المحسوبة and the shares to 100%. The غياب share is نسبة الغياب. Below them are
+the excused days (not counted) and the list of missed days and exams.
+
+A تعويض day is a day she attended **only** through a تعويض: it was made up
+later.
 
 - Exams are in the denominator: an exam she sat counts as attending on time.
   An exam can't be made up, so a تعويض for an exam day doesn't count.
