@@ -73,7 +73,7 @@ export function DeleteSessionModal({
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isDeleting && onClose()}>
       <DialogContent
-        className="max-w-md top-[20%] sm:top-[50%] max-h-[80vh] overflow-y-auto"
+        className="max-w-md top-[10%] translate-y-0 sm:top-[50%] sm:translate-y-[-50%] max-h-[80vh] overflow-y-auto"
         dir="rtl"
       >
         <DialogHeader>

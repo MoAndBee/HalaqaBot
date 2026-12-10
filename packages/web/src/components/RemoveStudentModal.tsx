@@ -55,7 +55,7 @@ export function RemoveStudentModal({ student, chatId, onClose }: RemoveStudentMo
 
   return (
     <Dialog open={student !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md top-[20%] sm:top-[50%]" dir="rtl">
+      <DialogContent className="max-w-md top-[10%] translate-y-0 sm:top-[50%] sm:translate-y-[-50%] max-h-[80vh] overflow-y-auto" dir="rtl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <UserMinus className="h-5 w-5" />
