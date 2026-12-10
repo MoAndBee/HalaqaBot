@@ -62,16 +62,12 @@ function Breakdown({
 
   return (
     <div className="space-y-5">
-      {/* Headline */}
-      <div className="text-center">
-        <div className="text-5xl font-black text-destructive">{pct(absentPct)}</div>
-        <div className="mt-1 text-muted-foreground">
-          غابت {num(absence.absent)} من {num(absence.required)}
-        </div>
-      </div>
-
       {/* في الوقت + تعويض + غياب = كل الأيام المحسوبة */}
       <div>
+        <div className="mb-2 flex items-baseline justify-between text-sm">
+          <span className="text-muted-foreground">الأيام المحسوبة</span>
+          <span className="text-lg font-bold">{num(absence.required)}</span>
+        </div>
         <div
           className="flex h-3 w-full overflow-hidden rounded-full bg-muted"
           role="img"
