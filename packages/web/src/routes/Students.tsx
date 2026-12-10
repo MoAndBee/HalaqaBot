@@ -207,10 +207,10 @@ export default function Students() {
                         {student.isManual ? 'مسجلة يدوياً' : student.telegramName}
                       </p>
                       <div className="flex flex-wrap gap-1">
-                        <AssigneeBadge adminId={student.assignedAdminId} me={me} name={nameOf(student.assignedAdminId)} />
                         {student.username && (
                           <Badge variant="secondary" className="text-xs">@{student.username}</Badge>
                         )}
+                        <AssigneeBadge adminId={student.assignedAdminId} me={me} name={nameOf(student.assignedAdminId)} />
                         {student.duplicateKey !== null && (
                           <Badge className="text-xs border-transparent bg-amber-500/15 text-amber-700 hover:bg-amber-500/15 dark:text-amber-400 shadow-none">
                             حساب مكرر محتمل
