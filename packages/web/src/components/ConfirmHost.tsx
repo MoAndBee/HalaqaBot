@@ -64,7 +64,7 @@ export function ConfirmHost() {
 
   return (
     <Dialog open={pending !== null} onOpenChange={(open) => !open && cancel()}>
-      <DialogContent className="max-w-sm top-[20%] sm:top-[50%]" dir="rtl">
+      <DialogContent className="max-w-sm top-[10%] translate-y-0 sm:top-[50%] sm:translate-y-[-50%] max-h-[80vh] overflow-y-auto" dir="rtl">
         <DialogHeader>
           <DialogTitle>{pending?.kind === 'prompt' ? 'إدخال' : 'تأكيد'}</DialogTitle>
           <DialogDescription className="whitespace-pre-line">{pending?.message}</DialogDescription>
