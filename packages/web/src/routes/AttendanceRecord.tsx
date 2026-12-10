@@ -120,8 +120,10 @@ function FollowUpTab({ onOpenStudent }: { onOpenStudent: (userId: number) => voi
                   key={s.userId}
                   className="flex items-center gap-2 rounded-lg border p-2 bg-red-500/5 border-red-500/20"
                 >
-                  <StudentLink student={s} onOpen={onOpenStudent} />
-                  {assigneeBadge(s.userId)}
+                  <div className="flex-1 min-w-0 flex flex-col items-start gap-1">
+                    <StudentLink student={s} onOpen={onOpenStudent} />
+                    {assigneeBadge(s.userId)}
+                  </div>
                   <Button
                     size="sm"
                     variant="outline"
@@ -150,8 +152,10 @@ function FollowUpTab({ onOpenStudent }: { onOpenStudent: (userId: number) => voi
               {waiting.map((s) => (
                 <li key={s.userId} className="rounded-lg border p-2 bg-orange-500/5 border-orange-500/30">
                   <div className="flex items-center gap-2">
-                    <StudentLink student={s} onOpen={onOpenStudent} />
-                    {assigneeBadge(s.userId)}
+                    <div className="flex-1 min-w-0 flex flex-col items-start gap-1">
+                      <StudentLink student={s} onOpen={onOpenStudent} />
+                      {assigneeBadge(s.userId)}
+                    </div>
                     <Button
                       size="sm"
                       variant="outline"
@@ -187,7 +191,7 @@ function StudentLink({ student, onOpen }: { student: DayStudent; onOpen: (userId
     <button
       type="button"
       onClick={() => onOpen(student.userId)}
-      className="flex-1 min-w-0 flex items-center gap-1 text-right hover:underline"
+      className="flex-1 min-w-0 max-w-full flex items-center gap-1 text-right hover:underline"
     >
       <span className="truncate font-medium">{student.name}</span>
       <ChevronLeft className="h-4 w-4 text-muted-foreground flex-shrink-0" />
