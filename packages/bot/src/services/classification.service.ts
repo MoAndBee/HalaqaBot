@@ -1,6 +1,7 @@
 import { createGroq, type GroqProvider } from "@ai-sdk/groq";
 import { generateObject } from "ai";
 import { z } from "zod";
+import { detectActivityTypeByKeyword } from "./activity-keyword";
 
 export interface ClassificationResult {
   containsName: boolean;
@@ -37,6 +38,31 @@ const activityTypeOnlySchema = z.object({
     })
   ),
 });
+
+/**
+ * One line describing an AI call failure: the error's message, its HTTP status
+ * and the start of the response body when the provider answered. Logging the
+ * error object itself records only its stack in Workers Logs, which hides why
+ * the call failed. A RetryError (every attempt failed) is described by its
+ * last attempt's error.
+ */
+export function describeError(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const e = error as Error & {
+    reason?: string;
+    errors?: unknown[];
+    lastError?: unknown;
+    statusCode?: number;
+    responseBody?: string;
+  };
+  const parts = [`${e.name}: ${e.message}`];
+  if (e.statusCode !== undefined) parts.push(`status=${e.statusCode}`);
+  if (e.responseBody) parts.push(`body=${e.responseBody.slice(0, 500)}`);
+  if (e.lastError !== undefined && e.lastError !== error) {
+    parts.push(`attempts=${e.errors?.length ?? "?"}`, `lastError=[${describeError(e.lastError)}]`);
+  }
+  return parts.join(" | ");
+}
 
 export class ClassificationService {
 
@@ -113,12 +139,14 @@ Return the message_id, contains_name (true/false), names array, and activity_typ
 
       const results = new Map<number, ClassificationResult>();
 
-      // Map results back to message IDs
+      // Map results back to message IDs. A keyword in the text decides the
+      // activity type; the LLM's answer is used only when there is none.
       for (const result of object.results) {
+        const text = messages.find((msg) => msg.id === result.message_id)?.text ?? "";
         results.set(result.message_id, {
           containsName: result.contains_name,
           detectedNames: result.names || [],
-          activityType: result.activity_type,
+          activityType: detectActivityTypeByKeyword(text) ?? result.activity_type,
           rawResponse: JSON.stringify(object),
         });
       }
@@ -129,7 +157,7 @@ Return the message_id, contains_name (true/false), names array, and activity_typ
           results.set(msg.id, {
             containsName: false,
             detectedNames: [],
-            activityType: null,
+            activityType: detectActivityTypeByKeyword(msg.text),
             rawResponse: JSON.stringify(object),
           });
         }
@@ -137,15 +165,15 @@ Return the message_id, contains_name (true/false), names array, and activity_typ
 
       return results;
     } catch (error) {
-      console.error("Batch classification error:", error);
-      // Return false for all messages on error
+      console.error(`Batch classification error (${messages.length} messages): ${describeError(error)}`);
+      // No names on error, but the activity type can still come from a keyword
       const results = new Map<number, ClassificationResult>();
       for (const msg of messages) {
         results.set(msg.id, {
           containsName: false,
           detectedNames: [],
-          activityType: null,
-          rawResponse: `Error: ${error}`,
+          activityType: detectActivityTypeByKeyword(msg.text),
+          rawResponse: `Error: ${describeError(error)}`,
         });
       }
       return results;
@@ -159,9 +187,28 @@ Return the message_id, contains_name (true/false), names array, and activity_typ
    * @returns Map of message IDs to classification results (containsName will always be false)
    */
   async classifyActivityTypeOnly(messages: Array<{ id: number; text: string }>): Promise<Map<number, ClassificationResult>> {
-    if (messages.length === 0) {
-      return new Map();
+    const results = new Map<number, ClassificationResult>();
+
+    // Messages that name the activity with a keyword need no LLM call
+    const unresolved: Array<{ id: number; text: string }> = [];
+    for (const msg of messages) {
+      const activityType = detectActivityTypeByKeyword(msg.text);
+      if (activityType) {
+        results.set(msg.id, {
+          containsName: false,
+          detectedNames: [],
+          activityType,
+          rawResponse: "keyword",
+        });
+      } else {
+        unresolved.push(msg);
+      }
     }
+
+    if (unresolved.length === 0) {
+      return results;
+    }
+    messages = unresolved;
 
     try {
       // Build batch prompt
@@ -190,8 +237,6 @@ Return the message_id and activity_type for each message.
 Messages: ${messagesList}`
       });
 
-      const results = new Map<number, ClassificationResult>();
-
       // Map results back to message IDs
       for (const result of object.results) {
         results.set(result.message_id, {
@@ -216,15 +261,14 @@ Messages: ${messagesList}`
 
       return results;
     } catch (error) {
-      console.error("Activity type classification error:", error);
-      // Return false for all messages on error
-      const results = new Map<number, ClassificationResult>();
+      console.error(`Activity type classification error (${messages.length} messages): ${describeError(error)}`);
+      // Return null activity type for the messages the LLM was asked about
       for (const msg of messages) {
         results.set(msg.id, {
           containsName: false,
           detectedNames: [],
           activityType: null,
-          rawResponse: `Error: ${error}`,
+          rawResponse: `Error: ${describeError(error)}`,
         });
       }
       return results;
