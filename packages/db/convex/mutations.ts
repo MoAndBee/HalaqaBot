@@ -16,7 +16,7 @@ import {
   requireSupervisorCandidate,
 } from "./auth";
 import { EXTERNAL_SESSION_ORIGIN, pickCurrentSession } from "../src/sessionOrigin";
-import { enrollStudent, normalizeName, requireAddableStudent } from "./enrollment";
+import { enrollStudent, normalizeName, requireAddableStudent, unenrollIfOnlyTurn } from "./enrollment";
 
 // Passcode for admin-only actions (unlocking a halaqa, registering a user,
 // deleting a halaqa). Checked server-side so the web app can't bypass it.
@@ -796,6 +796,7 @@ export const removeUserFromList = mutation({
       entryToRemove.postId,
       sessionNumber
     );
+    await unenrollIfOnlyTurn(ctx, entryToRemove);
   },
 });
 
@@ -815,6 +816,7 @@ export const removeCompletedUser = mutation({
     // Delete the entry from participation history
     // No need to resequence since participationHistory doesn't use positions
     await ctx.db.delete(args.entryId);
+    await unenrollIfOnlyTurn(ctx, entryToRemove);
   },
 });
 

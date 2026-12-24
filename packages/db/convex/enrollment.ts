@@ -78,6 +78,50 @@ export async function enrollStudent(
   }
 }
 
+/**
+ * Undo an enrollment made by a turn that has just been deleted (someone added
+ * to a halaqa by mistake), so she isn't left on the roster and listed as
+ * absent. Only when that turn is what enrolled her and nothing else ties her
+ * to the course: no other turn, note, excused day, follow-up or assigned admin.
+ */
+export async function unenrollIfOnlyTurn(
+  ctx: WriteCtx,
+  turn: { chatId: number; userId: number; createdAt: number },
+): Promise<void> {
+  const { chatId, userId } = turn;
+  const enrollment = await getEnrollment(ctx, chatId, userId);
+  if (
+    !enrollment ||
+    enrollment.source !== "activity" ||
+    enrollment.removedAt !== undefined ||
+    enrollment.addedAt < turn.createdAt ||
+    enrollment.assignedAdminId !== undefined ||
+    enrollment.followUpSince !== undefined ||
+    enrollment.followUpResolvedAt !== undefined
+  ) {
+    return;
+  }
+  const ties = await Promise.all([
+    ctx.db
+      .query("turnQueue")
+      .withIndex("by_user_chat", (q) => q.eq("userId", userId).eq("chatId", chatId))
+      .first(),
+    ctx.db
+      .query("participationHistory")
+      .withIndex("by_user_chat", (q) => q.eq("userId", userId).eq("chatId", chatId))
+      .first(),
+    ctx.db
+      .query("studentNotes")
+      .withIndex("by_chat_user", (q) => q.eq("chatId", chatId).eq("userId", userId))
+      .first(),
+    ctx.db
+      .query("excusedAbsences")
+      .withIndex("by_chat_user_day", (q) => q.eq("chatId", chatId).eq("userId", userId))
+      .first(),
+  ]);
+  if (ties.every((row) => row === null)) await ctx.db.delete(enrollment._id);
+}
+
 export const REMOVED_STUDENT_ERROR =
   "هذه الطالبة محذوفة من قائمة طالبات الدورة، أعيدي إضافتها من صفحة الطالبات أولاً";
 

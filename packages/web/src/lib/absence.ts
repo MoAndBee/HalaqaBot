@@ -13,7 +13,8 @@
 // - Today is never counted. An exam counts only once its last day has passed,
 //   and in the month of its last day.
 // - Nothing before her first participation in the course counts, nor anything
-//   from the day she was removed from the roster.
+//   from the day she was removed from the roster. If she never took part, she
+//   counts from the day she joined the roster, like the follow-up list.
 // - غياب بعذر: an ordinary day an admin excused, and she didn't attend, is
 //   left out: neither present nor absent. Exams can't be excused.
 // - نسبة التعويض: the share of her attendance that came through a تعويض:
@@ -57,6 +58,8 @@ export interface AbsenceInput {
   /** Days with an اختبار by anyone in the course (other months are ignored) */
   courseExamDays: DayKey[]
   markedExams: MarkedExam[]
+  /** When she joined the roster: where counting starts if she never took part */
+  joinedAt?: number | null
   /** When she was removed from the roster, if she still is */
   removedAt: number | null
   /** Days an admin excused her absence (غياب بعذر) */
@@ -151,9 +154,14 @@ export function computeMonthlyAbsence(input: AbsenceInput): AbsenceResult {
     compensationRate: null,
     excusedDays: [],
   }
-  if (participations.length === 0) return empty
+  const start =
+    participations.length > 0
+      ? participations.map(participationDay).sort()[0]
+      : input.joinedAt != null
+        ? cairoDayKey(input.joinedAt)
+        : null
+  if (start === null) return empty
 
-  const start = participations.map(participationDay).sort()[0]
   const removedDay = input.removedAt !== null ? cairoDayKey(input.removedAt) : null
   const counts = (day: DayKey) => day >= start && (removedDay === null || day < removedDay)
 

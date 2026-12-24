@@ -23,7 +23,9 @@ the three days before today.
   hasn't ended yet is not an absence. Exams can't be excused.
 - Days before she joined the course (`channelStudents.addedAt`) don't count. A
   student who joined but never attended is listed.
-- Students removed from the course aren't listed.
+- Students removed from the course aren't listed. Someone added to a halaqa by
+  mistake leaves the roster when that turn is deleted, if it was her only tie
+  to the course (`unenrollIfOnlyTurn` in `packages/db/convex/enrollment.ts`).
 
 **تم التواصل** opens a dialog with an editable note, pre-filled «تم التواصل
 بتاريخ … وتحتاج متابعة». Saving adds it to her notes and moves her to the
