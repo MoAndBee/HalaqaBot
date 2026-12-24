@@ -94,6 +94,21 @@ describe('ordinary days', () => {
     expect(r.rate).toBeNull()
   })
 
+  test('never took part: counts from the day she joined the roster', () => {
+    const r = computeMonthlyAbsence(base({ joinedAt: at(11, 8) }))
+    expect(r.units.filter((u) => !u.present).flatMap((u) => u.days)).toEqual([
+      '2026-11-08',
+      '2026-11-09',
+      '2026-11-10',
+    ])
+    expect(r.rate).toBe(1)
+  })
+
+  test('once she took part, joining the roster earlier does not matter', () => {
+    const r = computeMonthlyAbsence(base({ participations: everyDay(6, 10), joinedAt: at(11, 1) }))
+    expect(r.required).toBe(5)
+  })
+
   test('other months are not counted', () => {
     const r = computeMonthlyAbsence(
       base({ participations: [tasmee(10, 30), ...everyDay(1, 10)] })

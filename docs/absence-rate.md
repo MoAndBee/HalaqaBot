@@ -75,7 +75,10 @@ reason. Stored in `excusedAbsences`, one row per day.
   accepted for now; fixing it needs a history of removals.
 - **Nothing before her first participation** in the course (of any type)
   counts, so a student who joined mid-month isn't absent before she joined.
-  An exam counts if any of its days falls in her counted period.
+  An exam counts if any of its days falls in her counted period. A student on
+  the roster who **never took part** counts from the day she joined it
+  (`channelStudents.addedAt`), so her page shows the same missed days that put
+  her on the follow-up list.
 
 ## Time zone
 

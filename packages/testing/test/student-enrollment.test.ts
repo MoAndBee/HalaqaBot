@@ -323,3 +323,71 @@ describe("removing a list of students from a course", () => {
     expect(again.skipped).toEqual([{ userId: HUDA, reason: "already removed" }]);
   });
 });
+
+describe("removing a turn added by mistake", () => {
+  const CH = -100951;
+  const CT = -100952;
+  const ADMIN_ID = 951;
+  const GIRL = 952;
+
+  async function setup() {
+    const { t } = await createConvexEmulator();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("channels", { channelId: CH, chatId: CT, isActive: true, createdAt: 1, updatedAt: 1 });
+      await ctx.db.insert("channelAdmins", { channelId: CH, userId: ADMIN_ID, status: "creator", updatedAt: 1 });
+      await ctx.db.insert("users", { userId: GIRL, telegramName: "نادية", updatedAt: 1 });
+    });
+    const bot = t.withIdentity({ subject: "bot" });
+    const admin = t.withIdentity({ subject: String(ADMIN_ID) });
+    const add = (postId: number) =>
+      bot.mutation(api.mutations.addUserToList, { chatId: CT, postId, userId: GIRL, sessionType: "تسميع" });
+    const removeTurn = async (postId: number) => {
+      const entry = await t.run(async (ctx) =>
+        (await ctx.db.query("turnQueue").collect()).find((e) => e.postId === postId),
+      );
+      await admin.mutation(api.mutations.removeUserFromList, { entryId: entry!._id });
+    };
+    const enrollments = () => t.run(async (ctx) => await ctx.db.query("channelStudents").collect());
+    return { t, admin, add, removeTurn, enrollments };
+  }
+
+  test("takes her off the roster when it was her only turn", async () => {
+    const { add, removeTurn, enrollments } = await setup();
+    await add(1);
+    expect(await enrollments()).toHaveLength(1);
+    await removeTurn(1);
+    expect(await enrollments()).toHaveLength(0);
+  });
+
+  test("also when the turn had been marked done", async () => {
+    const { t, admin, add, enrollments } = await setup();
+    await add(1);
+    const queued = await t.run(async (ctx) => await ctx.db.query("turnQueue").first());
+    await admin.mutation(api.mutations.completeUserTurn, { entryId: queued!._id, sessionType: "تسميع" });
+    const done = await t.run(async (ctx) => await ctx.db.query("participationHistory").first());
+    await admin.mutation(api.mutations.removeCompletedUser, { entryId: done!._id });
+    expect(await enrollments()).toHaveLength(0);
+  });
+
+  test("keeps her when she has another turn, a note, or was added by an admin", async () => {
+    const other = await setup();
+    await other.add(1);
+    await other.add(2);
+    await other.removeTurn(1);
+    expect(await other.enrollments()).toHaveLength(1);
+
+    const noted = await setup();
+    await noted.add(1);
+    await noted.admin.mutation(api.attendance.addNote, { chatId: CT, userId: GIRL, text: "ملاحظة" });
+    await noted.removeTurn(1);
+    expect(await noted.enrollments()).toHaveLength(1);
+
+    const manual = await setup();
+    await manual.t.run(async (ctx) => {
+      await ctx.db.insert("channelStudents", { chatId: CT, userId: GIRL, source: "manual", addedAt: Date.now() + 1000 });
+    });
+    await manual.add(1);
+    await manual.removeTurn(1);
+    expect(await manual.enrollments()).toHaveLength(1);
+  });
+});

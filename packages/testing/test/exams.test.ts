@@ -98,6 +98,7 @@ describe("absence inputs", () => {
     expect(await admin.query(api.exams.getAbsenceInputs, all)).toEqual({
       examTimes: [2000],
       exams: [{ name: "أ", days: ["2026-11-21"] }],
+      joinedAt: 1,
       removedAt: null,
     });
 

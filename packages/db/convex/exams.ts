@@ -99,8 +99,8 @@ export const deleteExam = mutation({
  * Course-wide inputs for one student's نسبة الغياب in one month: for every
  * اختبار in the course completed within [from, to), the time of the post it
  * belongs to (the client passes its month with a day's margin on each side and
- * groups these into days in Egypt time), the marked exams, and when she was
- * removed from the roster.
+ * groups these into days in Egypt time), the marked exams, and when she joined
+ * and was removed from the roster.
  */
 export const getAbsenceInputs = query({
   args: { userId: v.number(), chatId: v.number(), from: v.number(), to: v.number() },
@@ -138,9 +138,12 @@ export const getAbsenceInputs = query({
     const removedAt =
       rosterRows.length > 0 && removed.length === rosterRows.length ? Math.max(...removed) : null;
 
+    const joinedAt = rosterRows.length > 0 ? Math.min(...rosterRows.map((r) => r.addedAt)) : null;
+
     return {
       examTimes,
       exams: exams.map((e) => ({ name: e.name, days: e.days })),
+      joinedAt,
       removedAt,
     };
   },

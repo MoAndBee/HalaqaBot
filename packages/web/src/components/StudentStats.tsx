@@ -178,6 +178,7 @@ export function StudentStats({ userId, onBack }: StudentStatsProps) {
           participations,
           courseExamDays,
           markedExams: absenceInputs.exams,
+          joinedAt: absenceInputs.joinedAt,
           removedAt: absenceInputs.removedAt,
           excusedDays: excusedRows.map((x) => x.day),
         })
